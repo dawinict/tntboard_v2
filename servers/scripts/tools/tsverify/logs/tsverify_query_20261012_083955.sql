@@ -1,0 +1,1 @@
+SELECT 'DATA_CHK' || ',' || 'mondb.tdatatr' || ',' || 'tblTobe|idxTobe' || ',' || count(*) || x27,x27 || NVL(sum(tblTobe) || x27,x27 || 0) || x27,x27 || NVL(sum(idxTobe) || x27,x27 || 0) FROM mondb.tdatatr;

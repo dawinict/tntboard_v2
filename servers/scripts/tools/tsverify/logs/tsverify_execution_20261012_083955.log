@@ -1,0 +1,9 @@
+[20261012_083955] [INFO] ==================================================
+[20261012_083955] [INFO] Universal DB Verification Engine v1.2 Started
+[20261012_083955] [INFO] Target DB Type : 2
+[20261012_083955] [INFO] Target CSV     : /c/k2bTest/tsverify/config/target_crm.csv
+[20261012_083955] [INFO] ==================================================
+[20261012_083955] [INFO] Generated SQL Payload saved to /c/k2bTest/tsverify/logs/tsverify_query_20261012_083955.sql
+[20261012_083955] [INFO] Executing DB queries...
+[20261012_083955] [INFO] Verification completed successfully.
+[20261012_083955] [INFO] Result CSV saved: /c/k2bTest/tsverify/logs/tsverify_result_20261012_083955.csv

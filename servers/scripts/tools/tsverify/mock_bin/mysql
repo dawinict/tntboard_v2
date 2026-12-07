@@ -1,0 +1,19 @@
+#!/bin/bash
+# 입력받은 쿼리를 문자열로 캡처
+if [[ "$*" == *"-e "* ]]; then
+    query="$*"
+else
+    query=$(cat)
+fi
+
+# 1) MAX_SEQ 채번 쿼리인 경우
+if [[ "$query" == *"MAX(EXEC_SEQ)"* ]]; then
+    echo "0"
+# 2) INSERT 쿼리인 경우 (화면에 출력만 하고 성공 처리)
+elif [[ "$query" == *"INSERT INTO"* ]]; then
+    echo "[MOCK DB] 쿼리 적재 성공: $(echo "$query" | cut -c 1-80)..." >&2
+# 3) tsverify.sh가 날린 데이터 검증 쿼리인 경우 (가짜 수치 반환)
+else
+    # DATA_CHK, 테이블명, 컬럼목록, ROW_COUNT, SUM1, SUM2
+    echo "DATA_CHK,mondb.tdatatr,tblTobe|idxTobe,50000,1250000,975000"
+fi

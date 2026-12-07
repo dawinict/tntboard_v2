@@ -1,0 +1,2 @@
+SCHEMA_NAME,TABLE_NAME,TARGET_COLUMNS
+mondb,tdatatr,tblTobe|idxTobe

@@ -1,0 +1,10 @@
+# ===================================================
+# [CUSTOM] Site/Project Specific Migration Rules
+# ===================================================
+
+# 1. 프로젝트 특화 KSH 전일자 계산 로직
+TZ=KST+15 date +%Y%m%d -> YESTERDAY=$(date -d "yesterday" +%Y%m%d)
+TZ=KST+15 -> date -d "yesterday"
+
+# 2. 사이트 특화 Java 디렉토리 경로 치환
+JAVA_HOME=/opt/java7 -> JAVA_HOME=/etc/alternatives/java_sdk

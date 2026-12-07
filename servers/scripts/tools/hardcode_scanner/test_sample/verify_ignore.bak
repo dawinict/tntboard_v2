@@ -1,0 +1,2 @@
+# 이 파일은 config의 TARGET_EXTS에 포함되지 않아 스킵되어야 합니다.
+export OLD_IP="192.168.1.1"

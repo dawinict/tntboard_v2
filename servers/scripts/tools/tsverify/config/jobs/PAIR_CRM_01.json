@@ -1,0 +1,19 @@
+{
+  "TARGET_CSV": "../config/target_crm.csv",
+  "ASIS": {
+    "DB_TYPE": 4,
+    "HOST_IP": "192.168.0.148",
+    "PORT": "3306",
+    "USER": "madmin",
+    "PASSWORD": "Dawinit1!",
+    "DB_NAME": "mondb"
+  },
+  "TOBE": {
+    "DB_TYPE": 4,
+    "HOST_IP": "192.168.0.148",
+    "PORT": "3306",
+    "USER": "madmin",
+    "PASSWORD": "Dawinit1!",
+    "DB_NAME": "mondb"
+  }
+}

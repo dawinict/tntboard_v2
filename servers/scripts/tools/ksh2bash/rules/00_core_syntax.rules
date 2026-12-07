@@ -1,0 +1,38 @@
+# ===================================================
+# [CORE] KSH to Bash Syntax Migration Rules
+# ===================================================
+
+# 1. Shebang 변경
+#!/bin/ksh -> #!/bin/bash
+#!/usr/bin/ksh -> #!/bin/bash
+#!/bin/sh -> #!/bin/bash
+
+# 2. 프로파일 파일 치환
+.profile -> .bash_profile
+.kshrc -> .bashrc
+
+# 3. typeset 키워드
+typeset -i -> declare -i
+typeset -r -> readonly
+typeset -a -> declare -a
+typeset -A -> declare -A
+typeset -x -> export
+typeset -> declare
+
+# 4. print 명령어
+print -n -> echo -n
+print -u2 -> echo
+print -s -> history -s 
+print -r -> echo -E 
+print -> echo
+
+# 5. KSH 특수 변수
+${.sh.file} -> ${BASH_SOURCE[0]}
+${.sh.fun} -> $FUNCNAME
+${.sh.version} -> $BASH_VERSION
+
+# 6. 정규식 연산자 (후행 공백 유지 필수)
+== ~(E) -> =~ 
+
+# 7. KSH 배열 선언 동적 정규식 치환 (set -A 변수명 ( -> 변수명=()
+set -A \([A-Za-z0-9_]*\) *( ~> \1=(

@@ -1,0 +1,3 @@
+#!/bin/bash
+# DATA_CHK, 테이블명, 컬럼목록, ROW_COUNT, SUM1, SUM2
+echo "DATA_CHK,mondb.tdatatr,tblAsis|idxAsis,50000,1250000,975000"
