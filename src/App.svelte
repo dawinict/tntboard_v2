@@ -4,6 +4,10 @@
   import BarChart from "./lib/BarChart.svelte";
   import PerformComposit from "./lib/PerformComposit.svelte";
   import LoadDataVerifyResult from "./lib/LoadDataVerifyResult.svelte";
+  import DataVerification from "./lib/DataVerification.svelte";
+  import DataVerification2 from "./lib/DataVerification2.svelte";
+  import DependencyTrace from "./lib/DependencyTrace.svelte";
+  import TransferHistory from "./lib/TransferHistory.svelte";
   import Login from "./lib/Login.svelte";
   import HelpManagement from "./lib/HelpManagement.svelte";
   import UserUploadManagement from "./lib/UserUploadManagement.svelte";
@@ -12,22 +16,42 @@
   import LoadDataUploadManagement from "./lib/LoadDataUploadManagement.svelte"; //성능 Data 관리
   import ScenarioUploadManagement from "./lib/ScenarioUploadManagement.svelte";
   import PerformUploadManagement from "./lib/PerformUploadManagement.svelte";
+  import CommonCodeManagement from "./lib/CommonCodeManagement.svelte";
+  import ParserRuleManagement from "./lib/ParserRuleManagement.svelte";
+  import BatchJobManagement from "./lib/BatchJobManagement.svelte";
+  import CommonCodeComponentExample from "./lib/CommonCodeComponentExample.svelte";
+  import type { Component } from "svelte";
   import { isLogged, userid, t } from "./aqtstore";
   import { onMount } from "svelte";
   import Parent from "./lib/Parent.svelte";
-  let cnm = DashBoard;
+  type MenuItem = { pageNm: string; cnm: Component };
+  let cnm: Component = DashBoard;
   let pageNm = "모니터링 종합";
   let menuIdx = 0;
-  let menus = [
+  let batchJobView: "list" | "history" = "list";
+  let sourceTraceRequest: { deptSeCd: string; bizSeCd: string; jobId: string } | null = null;
+  let menus: MenuItem[] = [
     { pageNm: "홈", cnm: DashBoard },
     { pageNm: "테스트", cnm: TestComposit },
     { pageNm: "성능", cnm: PerformComposit },
     { pageNm: "데이터", cnm: LoadDataVerifyResult },
+    { pageNm: "이관 이력", cnm: TransferHistory },
+    { pageNm: "소스분석", cnm: DependencyTrace },
+    { pageNm: "데이터검증", cnm: DataVerification },
+    { pageNm: "배치작업", cnm: BatchJobManagement },
     { pageNm: "이행", cnm: TransformBoard },
-    { pageNm: "관리자", cnm: UserUploadManagement },
-    { pageNm: "도움말", cnm: HelpManagement },
+
+    { pageNm: "관리자", cnm: UserUploadManagement }
+    //{ pageNm: "도움말", cnm: HelpManagement },
     //  ,{pageNm:"임시",cnm:Parent}
   ];
+
+  // 관리자 메뉴와 파일 종속성 추적 메뉴는 관리자에게만 보여줍니다.
+  $: visibleMenus = menus.filter(
+    (item) =>
+      (item.pageNm !== "관리자" && item.pageNm !== "") ||
+      $isLogged === 1
+  );
 
   function getToDate() {
     var today = new Date();
@@ -46,7 +70,7 @@
 </script>
 
 <!-- {#if !$isLogged} -->
-{#if !$isLogged}
+{#if $isLogged === null}
   <Login></Login>
 {:else}
   <div class="min-h-full">
@@ -63,7 +87,7 @@
             </div>
             <div class="hidden md:block">
               <ul class="ml-10 flex items-baseline space-x-4">
-                {#each menus as item, idx}
+                {#each visibleMenus as item, idx}
                   <li class="py-1">
                     {#if item.pageNm === "관리자"}
                       <div
@@ -124,6 +148,73 @@
                                 }}>시나리오 관리</a
                               >
                             </li>
+                            <li class="py-1">
+                              <a
+                                href="#"
+                                class="menu-item"
+                                on:click|preventDefault={(_) => {
+                                  cnm = CommonCodeManagement;
+                                  pageNm = "공통 코드 관리";
+                                  menuIdx = idx;
+                                }}>공통 코드 관리</a
+                              >
+                            </li>
+                            <li class="py-1">
+                              <a
+                                href="#"
+                                class="menu-item"
+                                on:click|preventDefault={(_) => {
+                                  cnm = ParserRuleManagement;
+                                  pageNm = "코드 분석룰 관리";
+                                  menuIdx = idx;
+                                }}>코드 분석룰 관리</a
+                              >
+                            </li>
+                            <li class="py-1">
+                              <a
+                                href="#"
+                                class="menu-item"
+                                on:click|preventDefault={(_) => {
+                                  cnm = CommonCodeComponentExample;
+                                  pageNm = "공통 코드 연동 예제";
+                                  menuIdx = idx;
+                                }}>공통 코드 연동 예제</a
+                              >
+                            </li>
+                          </ul>
+                        </div>
+                      </div>
+                    {:else if item.pageNm === "배치작업"}
+                      <div class="group relative dropdown px-4 rounded-md px-3 py-2 text-sm font-medium text-gray-300">
+                        <a
+                          class="rounded-md px-3 py-2 text-sm font-medium {idx === menuIdx
+                            ? 'text-white bg-gray-900'
+                            : 'text-gray-300 hover:bg-gray-700 hover:text-white'}"
+                        >배치작업</a>
+                        <div class="group-hover:block dropdown-menu absolute hidden h-auto">
+                          <ul class="top-0 w-48 bg-gray-900 shadow px-6 py-1">
+                            <li class="py-1">
+                              <a
+                                href="#"
+                                class="menu-item"
+                                on:click|preventDefault={() => {
+                                  cnm = BatchJobManagement;
+                                  batchJobView = "list";
+                                  pageNm = "배치작업목록";
+                                  menuIdx = idx;
+                                }}>배치작업목록</a>
+                            </li>
+                            <li class="py-1">
+                              <a
+                                href="#"
+                                class="menu-item"
+                                on:click|preventDefault={() => {
+                                  cnm = BatchJobManagement;
+                                  batchJobView = "history";
+                                  pageNm = "배치작업이력";
+                                  menuIdx = idx;
+                                }}>배치작업이력</a>
+                            </li>
                           </ul>
                         </div>
                       </div>
@@ -152,7 +243,24 @@
     </nav>
     <main class="bg-gray-800">
       <!-- <div class="mx-auto p-3 w-10/12 h-5/6"> -->
-      <svelte:component this={cnm}></svelte:component>
+      {#if cnm === BatchJobManagement}
+        <BatchJobManagement
+          initialView={batchJobView}
+          on:sourceAnalysis={(event) => {
+            sourceTraceRequest = event.detail;
+            cnm = DependencyTrace;
+            pageNm = "소스분석";
+            menuIdx = menus.findIndex((item) => item.cnm === DependencyTrace);
+          }}
+        />
+      {:else if cnm === DependencyTrace}
+        <DependencyTrace
+          initialSearch={sourceTraceRequest}
+          on:initialSearchConsumed={() => (sourceTraceRequest = null)}
+        />
+      {:else}
+        <svelte:component this={cnm}></svelte:component>
+      {/if}
       <!-- </div> -->
     </main>
   </div>

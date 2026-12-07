@@ -12,7 +12,7 @@
 
   let cnm = DashBoard ;
 
-    export let tcode ;
+    export let tcode = "";
     let conds = {
       tcode: "",
       rcode: '',

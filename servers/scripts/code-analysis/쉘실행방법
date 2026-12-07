@@ -1,0 +1,9 @@
+#파일 수집
+#파라메터1 srcSever
+#파라메터2 destSever
+#파라메터3 업무코드
+#파라메터4 소스코드 경로(모든 소스코드의 root)
+./collect_sources.sh srcSver dstSver TAA "C:\작업폴더\tsSaurceCodeManage\terastream_sync_tool\workspaces\testCodes"
+#수집한 파일 분석 
+#파라메터1 업무코드
+./parse_dependencies.sh TAA

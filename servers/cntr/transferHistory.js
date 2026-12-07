@@ -1,0 +1,67 @@
+import { Router } from 'express';
+import transferHistory from '../model/ttransferHistory.js';
+
+const router = Router();
+
+router.get('/', async (req, res) => {
+    const {
+        trns_dt: trnsDt,
+        trns_se: trnsSe,
+        biz_se_cd: bizSeCd
+    } = req.query;
+    if (
+        (trnsDt !== undefined && typeof trnsDt !== 'string') ||
+        (trnsSe !== undefined && typeof trnsSe !== 'string') ||
+        (bizSeCd !== undefined && typeof bizSeCd !== 'string')
+    ) {
+        return res.status(400).json({ message: '조회 조건은 각각 하나의 값만 입력해 주세요.' });
+    }
+
+    const normalizedDate = trnsDt ? trnsDt.replaceAll('-', '') : '';
+    if (normalizedDate && !/^\d{8}$/.test(normalizedDate)) {
+        return res.status(400).json({ message: '이관일은 YYYY-MM-DD 형식으로 입력해 주세요.' });
+    }
+    if (trnsSe && trnsSe.length > 20) {
+        return res.status(400).json({ message: '이관구분은 20자 이내로 입력해 주세요.' });
+    }
+    if (bizSeCd && bizSeCd.length > 50) {
+        return res.status(400).json({ message: '업무구분코드는 50자 이내로 입력해 주세요.' });
+    }
+    try {
+        const rows = await transferHistory.findMasters({
+            trnsDt: normalizedDate,
+            trnsSe: trnsSe || '',
+            bizSeCd: bizSeCd || ''
+        });
+        res.json(rows);
+    } catch (error) {
+        console.error('이관 이력 조회 오류:', error);
+        res.status(500).json({ message: '이관 이력 조회에 실패했습니다.' });
+    }
+});
+
+router.get('/details', async (req, res) => {
+    const { trns_dt: trnsDt, trns_se: trnsSe, trns_deg: trnsDeg } = req.query;
+    const degree = typeof trnsDeg === 'string' ? Number(trnsDeg) : NaN;
+    if (
+        typeof trnsDt !== 'string' || !/^\d{8}$/.test(trnsDt.replaceAll('-', '')) ||
+        typeof trnsSe !== 'string' || !trnsSe.trim() || trnsSe.length > 20 ||
+        !Number.isSafeInteger(degree) || degree < 0
+    ) {
+        return res.status(400).json({ message: '상세 이력 조회 조건이 올바르지 않습니다.' });
+    }
+
+    try {
+        const rows = await transferHistory.findDetails({
+            trnsDt: trnsDt.replaceAll('-', ''),
+            trnsSe,
+            trnsDeg: degree
+        });
+        res.json(rows);
+    } catch (error) {
+        console.error('이관 상세 이력 조회 오류:', error);
+        res.status(500).json({ message: '이관 상세 이력 조회에 실패했습니다.' });
+    }
+});
+
+export default router;

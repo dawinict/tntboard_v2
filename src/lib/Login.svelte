@@ -18,7 +18,7 @@
   let data = await res.json();
 
 		if (data.chk) {
-			$isLogged = 2;
+			$isLogged = 1;
 			if (error) error = "";
 		} else {
 			error = "비밀번호가 맞지않습니다.";
@@ -62,7 +62,7 @@
         }
 				if (data.hg == 0) error = "허가되지않은 IP.";
 				else if (data.chk) {
-					$isLogged = data.admin == "1" ? 2 : 1;
+					$isLogged = Number(data.admin) === 1 ? 1 : 0;
 					$authApps = data.apps;
 					$userid = usrid;
 					//					getTcodelist() ;
@@ -82,7 +82,7 @@
 		// $isLogged = 1;
     localStorage.setItem('usrid', usrid);
     localStorage.setItem('usridChk', usridChk);
-    isLogged.set(true);
+    isLogged.set(0);
 	}
 
   

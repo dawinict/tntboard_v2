@@ -582,17 +582,27 @@ UNLOCK TABLES;
 /*!50003 SET @saved_sql_mode       = @@sql_mode */ ;
 /*!50003 SET sql_mode              = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION' */ ;
 DELIMITER ;;
-CREATE DEFINER=`root`@`%` PROCEDURE `sp_tperftest`(
-	IN `in_tid` INT,
-	IN `in_cnt` INT
+CREATE DEFINER=`root`@`%` PROCEDURE `sp_tperftest`(
+
+	IN `in_tid` INT,
+
+	IN `in_cnt` INT
+
 )
-BEGIN
-
-FOR i IN 1..in_cnt
-DO
-	INSERT INTO tperftest (tid,sid, svctime, svctime_asis) VALUES (in_tid,CEILING(RAND() * 62), RAND() * 10,RAND() * 11) ;
-END FOR;
-	
+BEGIN
+
+
+
+FOR i IN 1..in_cnt
+
+DO
+
+	INSERT INTO tperftest (tid,sid, svctime, svctime_asis) VALUES (in_tid,CEILING(RAND() * 62), RAND() * 10,RAND() * 11) ;
+
+END FOR;
+
+	
+
 END ;;
 DELIMITER ;
 /*!50003 SET sql_mode              = @saved_sql_mode */ ;
@@ -610,3 +620,22 @@ DELIMITER ;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
 -- Dump completed on 2025-12-02 14:24:57
+
+/* ==============================================================================
+ * [2] 테이블명 : TB_VERIFY_RAW_LOG
+ * 설  명   : 데이터 검증 엔진(tsverify)의 실행 결과 수집 테이블.
+ * ============================================================================== */
+CREATE TABLE IF NOT EXISTS TB_VERIFY_RAW_LOG (
+    ODATE           VARCHAR(8)    NOT NULL COMMENT '검증 기준일자 (예: 20261012)',
+    JOB_NAME        VARCHAR(100)  NOT NULL COMMENT 'JSON 잡 파일명 식별자 (예: PAIR_CRM_01)',
+    EXEC_SEQ        INT           NOT NULL COMMENT '실행 순번 (1, 2, 3...)',
+    SERVER_TYPE     VARCHAR(10)   NOT NULL COMMENT '서버 구분 (ASIS / TOBE)',
+    TABLE_NAME      VARCHAR(100)  NOT NULL COMMENT '검증 대상 테이블명',
+    COLUMN_NAME     VARCHAR(100)  NOT NULL COMMENT '검증 대상 컬럼명 (ROW_COUNT 또는 실제 컬럼명)',
+    METRIC_VALUE    VARCHAR(100)           COMMENT '집계 수치 (건수 또는 합계금액)',
+    VERIFY_STATUS   VARCHAR(500)           COMMENT '검증 상태 (SUCCESS 또는 DB 에러 메시지)',
+    REG_DT          DATETIME      DEFAULT CURRENT_TIMESTAMP COMMENT '로그 등록 일시',
+    
+    -- 군더더기 쏙 뺀 슬림 복합 PK
+    PRIMARY KEY (ODATE, JOB_NAME, EXEC_SEQ, SERVER_TYPE, TABLE_NAME, COLUMN_NAME)
+) COMMENT = '멀티 DB 이행 검증 로우 데이터 수집 테이블';

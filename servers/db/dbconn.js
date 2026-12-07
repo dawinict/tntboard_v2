@@ -1,6 +1,7 @@
 import mariadb from 'mariadb';
 import dbinfo from './dbinfo.js';
-const config = dbinfo.dev;
+import { createSqlLoggingProxy } from './sqlLogging.js';
+const config = dbinfo.local;
 
 const pool = mariadb.createPool({
       host: config.host,
@@ -19,4 +20,5 @@ const pool = mariadb.createPool({
 
 });
 
-export default pool;
+// 공통 연결 풀을 래핑해 각 모델의 query, batch 및 획득한 연결의 SQL을 공통 로거로 전달합니다.
+export default createSqlLoggingProxy(pool);

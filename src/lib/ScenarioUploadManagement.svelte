@@ -3,6 +3,7 @@
     import { rooturl, t } from "../aqtstore";
     import * as XLSX from "xlsx";
     import { onMount } from "svelte";
+    import { DateTimeInput } from "./components/common";
 
     let selectedRow = 0;
     let fileInput; // 파일 input 요소 참조
@@ -878,25 +879,21 @@
                                     <td
                                         class="text-right p-3 px-5 border border-zinc-600"
                                     >
-                                        <input
-                                            type="datetime-local"
+                                        <DateTimeInput
                                             bind:value={item.planstdt}
-                                            class="bg-transparent text-right"
-                                            min="0"
-                                            max="9999"
-                                            class:error={errors[idx]?.planstdt}
+                                            ariaLabel="계획 시작 일시"
+                                            className="bg-transparent text-right"
+                                            invalid={Boolean(errors[idx]?.planstdt)}
                                         />
                                     </td>
                                     <td
                                         class="text-right p-3 px-5 border border-zinc-600"
                                     >
-                                        <input
-                                            type="datetime-local"
+                                        <DateTimeInput
                                             bind:value={item.planendt}
-                                            class="bg-transparent text-right"
-                                            min="0"
-                                            max="9999"
-                                            class:error={errors[idx]?.planendt}
+                                            ariaLabel="계획 종료 일시"
+                                            className="bg-transparent text-right"
+                                            invalid={Boolean(errors[idx]?.planendt)}
                                         />
                                     </td>
                                     <td
@@ -905,12 +902,10 @@
                                         {#if item.actstdt == "1900-01-01 00:00:00"}
                                             {(item.actstdt = "")}
                                         {/if}
-                                        <input
-                                            type="datetime-local"
+                                        <DateTimeInput
                                             bind:value={item.actstdt}
-                                            class="bg-transparent text-right"
-                                            min="0"
-                                            max="9999"
+                                            ariaLabel="실제 시작 일시"
+                                            className="bg-transparent text-right"
                                         />
                                     </td>
                                     <td
@@ -919,12 +914,10 @@
                                         {#if item.actendt == "1900-01-01 00:00:00"}
                                             {(item.actendt = "")}
                                         {/if}
-                                        <input
-                                            type="datetime-local"
+                                        <DateTimeInput
                                             bind:value={item.actendt}
-                                            class="bg-transparent text-right"
-                                            min="0"
-                                            max="9999"
+                                            ariaLabel="실제 종료 일시"
+                                            className="bg-transparent text-right"
                                         />
                                     </td>
                                     <td

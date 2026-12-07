@@ -41,7 +41,7 @@
   });
   function excelDown() {
     // 🔹 헤더 추가
-    let header = $t.performDetail.excelTitlest;
+    let header = $t.performDetail.excelTitles;
 
     // 🔹 JSON 데이터를 배열로 변환 (첫 줄은 헤더)
     let worksheetData = [

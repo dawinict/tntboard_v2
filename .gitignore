@@ -3,3 +3,5 @@ dist/
 index.html
 dist/**
 .vscode/
+servers/scripts/code-analysis/config/config.conf
+servers/scripts/code-analysis/logs/

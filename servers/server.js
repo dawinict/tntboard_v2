@@ -16,6 +16,13 @@ import useruploadmanagement from './cntr/userUploadManagement.js';
 import dataManagement from './cntr/dataManagement.js';
 import scenariouploadmanagement from './cntr/scenarioUploadManagement.js';
 import performManagement from './cntr/performManagement.js';
+import dataVerification from './cntr/dataVerification.js';
+import dependencyTrace from './cntr/dependencyTrace.js';
+import comCode from './cntr/comCode.js';
+import transferHistory from './cntr/transferHistory.js';
+import parserRules from './cntr/parserRules.js';
+import batchJob from './cntr/batchJob.js';
+import { sqlRequestContext } from './db/sqlLogging.js';
 
 const app = express();
 const port = process.argv[2] ?? process.env.DMONPORT ?? 5880;
@@ -34,7 +41,8 @@ app.use(express.static(path.join(__dirname, "../dist")));
 //app.use(express.static('public'));
 app.use((req, res, next) => {
    // console.log(req.originalUrl, req.query) ;
-   next();
+   // SQL 로그에 요청 경로를 연결하되 쿼리 문자열의 값은 기록하지 않습니다.
+   sqlRequestContext.run({ method: req.method, path: req.path }, () => next());
 });
 
 app.get('/', (req, res) => {
@@ -54,6 +62,12 @@ app.use('/useruploadmanagement', useruploadmanagement);
 app.use('/dataManagement', dataManagement);
 app.use('/performManagement', performManagement);
 app.use('/scenarioUploadManagement', scenariouploadmanagement);
+app.use('/dataverification', dataVerification);
+app.use('/dependencytrace', dependencyTrace);
+app.use('/comcode', comCode);
+app.use('/trnshistory', transferHistory);
+app.use('/parserules', parserRules);
+app.use('/batchjobs', batchJob);
 
 app.listen(port, '0.0.0.0', () => {
    console.log(`Server is up at port ${port}`);

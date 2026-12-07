@@ -1,0 +1,685 @@
+---------------- ./code-analysis/collect_sources.sh ----------------
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+source "${SCRIPT_DIR}/common.sh"
+
+usage() {
+    cat <<'USAGE'
+사용법:
+  collect_sources.sh [-d] <src_server> <tgt_server> <biz_se_cd> <work_file_path>
+
+옵션:
+  -d    디버그 모드. 종료 후 임시/복구 파일을 삭제하지 않음.
+USAGE
+}
+
+CA_DEBUG=0
+while getopts "dh" opt; do
+    case "$opt" in
+        d) CA_DEBUG=1 ;;
+        h) usage; exit 0 ;;
+        *) usage >&2; exit 2 ;;
+    esac
+done
+shift $((OPTIND - 1))
+
+if (( $# != 4 )); then
+    usage >&2
+    exit 2
+fi
+
+ca_load_config
+ca_init_logging
+trap 'ca_unexpected_error "$?" "$LINENO"' ERR
+ca_info "소스 수집 시작: script=${0##*/}, pid=$$ (디버그: ${CA_DEBUG})"
+
+SRC_SERVER="$1"
+TGT_SERVER="$2"
+BIZ_SE_CD="$3"
+REQUESTED_PATH="$4"
+WORK_FILE_PATH="$(cd -- "$REQUESTED_PATH" && pwd -P)"
+
+ca_find_db_client
+ca_prepare_temp
+trap ca_cleanup EXIT
+ca_prepare_database
+
+LOG_DIR="${CODE_ANALYSIS_LOG_DIR:-${CA_SCRIPT_DIR}/logs}"
+CA_SQL_FILE="${LOG_DIR%/}/recovery_${BIZ_SE_CD}_${0##*/}.sql"
+CA_STATE_FILE="${LOG_DIR%/}/recovery_${BIZ_SE_CD}_${0##*/}.state"
+
+FILE_LIST="${CA_TEMP_DIR}/source_files.list"
+TARGET_EXTS="${TARGET_EXTENSIONS:-sh,ts,sql}"
+IFS=',' read -r -a ext_array <<< "$TARGET_EXTS"
+find_args=()
+for ext in "${ext_array[@]}"; do
+    ext="${ext//[[:space:]]/}"
+    [[ -n "$ext" ]] && { (( ${#find_args[@]} > 0 )) && find_args+=("-o"); find_args+=("-name" "*.$ext"); }
+done
+# [수정된 코드] 파이프로 sort -z 를 연결하여 파일 경로를 항상 알파벳 순으로 정렬 고정
+find "$WORK_FILE_PATH" -type f \( "${find_args[@]}" \) -print0 | sort -z > "$FILE_LIST"
+
+TOTAL_FILES=0
+while IFS= read -r -d '' _; do ((TOTAL_FILES += 1)); done < "$FILE_LIST"
+if (( TOTAL_FILES == 0 )); then ca_error "수집 대상이 없습니다."; exit 1; fi
+
+SRC_SQL="$(ca_sql_text "$SRC_SERVER")"
+TGT_SQL="$(ca_sql_text "$TGT_SERVER")"
+BIZ_SQL="$(ca_sql_text "$BIZ_SE_CD")"
+PATH_SQL="$(ca_sql_text "$WORK_FILE_PATH")"
+PATH_PREFIX="${WORK_FILE_PATH%/}/"
+[[ "$WORK_FILE_PATH" == "/" ]] && PATH_PREFIX="/"
+PATH_PREFIX_SQL="$(ca_sql_text "$PATH_PREFIX")"
+
+LAST_COUNT=0
+if [[ -f "$CA_STATE_FILE" && -f "$CA_SQL_FILE" ]]; then
+    LAST_COUNT=$(cat "$CA_STATE_FILE")
+    ca_info "이전 상태 발견: ${LAST_COUNT}번째 파일부터 이어서(Resume) 수집합니다."
+else
+    ca_info "새로운 작업을 시작합니다."
+    cat > "$CA_SQL_FILE" <<SQL
+START TRANSACTION;
+DELETE D FROM rsync_terastream_deps D JOIN rsync_terastream_logs L ON L.id = D.log_id WHERE L.src_server = ${SRC_SQL} AND L.tgt_server = ${TGT_SQL} AND L.biz_se_cd = ${BIZ_SQL} AND (L.file_path = ${PATH_SQL} OR LEFT(L.file_path, CHAR_LENGTH(${PATH_PREFIX_SQL})) = ${PATH_PREFIX_SQL});
+DELETE FROM rsync_terastream_logs WHERE src_server = ${SRC_SQL} AND tgt_server = ${TGT_SQL} AND biz_se_cd = ${BIZ_SQL} AND (file_path = ${PATH_SQL} OR LEFT(file_path, CHAR_LENGTH(${PATH_PREFIX_SQL})) = ${PATH_PREFIX_SQL});
+SQL
+fi
+
+CURRENT_INDEX=0
+START_TIME=$(date +%s)
+PROCESSED_LOG_COUNT=0
+
+while IFS= read -r -d '' filepath; do
+    ((CURRENT_INDEX += 1))
+    if (( CURRENT_INDEX <= LAST_COUNT )); then continue; fi
+
+    filename="$(basename -- "$filepath")"
+    file_dir="$(dirname -- "$filepath")"
+    file_ext="${filename##*.}"
+    file_ext="${file_ext,,}"
+    file_size="$(stat -c '%s' -- "$filepath")"
+    line_count="$(wc -l < "$filepath" | tr -d '[:space:]')"
+
+    content_b64="$(ca_to_utf8 < "$filepath" | base64 | tr -d '\r\n')"
+    dir_sql="$(ca_sql_text "$file_dir")"
+    name_sql="$(ca_sql_text "$filename")"
+    ext_sql="$(ca_sql_text "$file_ext")"
+
+    # [수정됨] 중복 적재 방지(멱등성)를 위한 안전한 INSERT 구문 생성
+    file_sql_buffer="INSERT INTO rsync_terastream_logs (src_server, tgt_server, biz_se_cd, file_path, file_name, file_ext, file_content, line_count, file_size, synced_at) "
+    file_sql_buffer+="SELECT ${SRC_SQL}, ${TGT_SQL}, ${BIZ_SQL}, ${dir_sql}, ${name_sql}, ${ext_sql}, FROM_BASE64('${content_b64}'), ${line_count}, ${file_size}, NOW() FROM DUAL "
+    file_sql_buffer+="WHERE NOT EXISTS (SELECT 1 FROM rsync_terastream_logs WHERE biz_se_cd = ${BIZ_SQL} AND file_path = ${dir_sql} AND file_name = ${name_sql});\n"
+    
+    printf '%b' "$file_sql_buffer" >> "$CA_SQL_FILE"
+    echo "$CURRENT_INDEX" > "$CA_STATE_FILE"
+    ((PROCESSED_LOG_COUNT += 1))
+
+    # 프로그레스 바 
+    if (( PROCESSED_LOG_COUNT % 10 == 0 || CURRENT_INDEX == TOTAL_FILES )); then
+        NOW=$(date +%s)
+        ELAPSED=$((NOW - START_TIME)); (( ELAPSED == 0 )) && ELAPSED=1
+        PERCENT=$(( CURRENT_INDEX * 100 / TOTAL_FILES ))
+        SPEED=$(( PROCESSED_LOG_COUNT / ELAPSED )); (( SPEED == 0 )) && SPEED=1
+        REMAINING_FILES=$(( TOTAL_FILES - CURRENT_INDEX ))
+        ETA_SEC=$(( REMAINING_FILES / SPEED ))
+        
+        printf -v ELAPSED_STR '%02d:%02d:%02d' $((ELAPSED/3600)) $(( (ELAPSED%3600)/60 )) $((ELAPSED%60))
+        printf -v ETA_STR '%02d:%02d:%02d' $((ETA_SEC/3600)) $(( (ETA_SEC%3600)/60 )) $((ETA_SEC%60))
+        printf '\r[진행률: %3d%%] (%d/%d) | 속도: %d개/초 | 경과: %s | 잔여: %s' "$PERCENT" "$CURRENT_INDEX" "$TOTAL_FILES" "$SPEED" "$ELAPSED_STR" "$ETA_STR"
+    fi
+done < "$FILE_LIST"
+printf '\n'
+
+printf 'COMMIT;\n' >> "$CA_SQL_FILE"
+ca_info "수집 파일 처리 완료. DB 반영을 시작합니다."
+if ! ca_execute_sql_file; then exit 1; fi
+ca_info "소스 수집이 완료되었습니다."
+
+
+---------------- ./code-analysis/common.sh ----------------
+#!/usr/bin/env bash
+
+CA_SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+CA_SERVER_DIR="$(cd -- "${CA_SCRIPT_DIR}/../.." && pwd -P)"
+CA_PROJECT_DIR="$(cd -- "${CA_SERVER_DIR}/.." && pwd -P)"
+
+ca_info() { printf '[%s] [INFO] %s\n' "$(date '+%Y-%m-%d %H:%M:%S%z')" "$*"; }
+ca_warn() { printf '[%s] [WARN] %s\n' "$(date '+%Y-%m-%d %H:%M:%S%z')" "$*" >&2; }
+ca_error() { printf '[%s] [ERROR] %s\n' "$(date '+%Y-%m-%d %H:%M:%S%z')" "$*" >&2; }
+
+ca_init_logging() {
+    local log_dir="${CODE_ANALYSIS_LOG_DIR:-${CA_SCRIPT_DIR}/logs}"
+    local log_date
+    if [[ "$log_dir" == [A-Za-z]:\\* ]] && command -v cygpath >/dev/null 2>&1; then
+        log_dir="$(cygpath -u "$log_dir")"
+    fi
+    mkdir -p -- "$log_dir" || return 1
+    log_date="$(date '+%Y%m%d')" || return 1
+    CA_LOG_FILE="${log_dir%/}/code-analysis_${log_date}.log"
+    umask 077
+    touch -- "$CA_LOG_FILE" || return 1
+    exec > >(tee -a "$CA_LOG_FILE") 2>&1
+    ca_info "실행 로그 파일: $CA_LOG_FILE"
+}
+
+ca_unexpected_error() {
+    local exit_code="$1"
+    local line_number="$2"
+    ca_error "예상하지 못한 명령 실패: script=${0##*/}, line=${line_number}, exit=${exit_code}"
+}
+
+ca_load_config() {
+    local candidates=("${CODE_ANALYSIS_CONFIG:-}" "${CA_SCRIPT_DIR}/config/config.conf" "${CA_SERVER_DIR}/config/config.conf" "${CA_PROJECT_DIR}/config/config.conf")
+    for candidate in "${candidates[@]}"; do
+        if [[ -n "$candidate" && -f "$candidate" ]]; then
+            source "$candidate"
+            CA_CONFIG_FILE="$candidate"
+            return 0
+        fi
+    done
+    return 0
+}
+
+ca_find_db_client() {
+    local candidate=""
+    local os_name
+    local known_paths=()
+
+    for candidate in mariadb mysql mariadb.exe mysql.exe; do
+        if command -v "$candidate" >/dev/null 2>&1; then
+            CA_DB_CLIENT="$(command -v "$candidate")"
+            ca_info "DB 클라이언트 발견 (PATH): $CA_DB_CLIENT"
+            return 0
+        fi
+    done
+
+    os_name="$(uname -s 2>/dev/null || printf 'unknown')"
+    case "$os_name" in
+        MINGW*|MSYS*|CYGWIN*)
+            known_paths=(
+                "/c/Program Files/MariaDB 11.6/bin/mariadb.exe"
+                "/c/Program Files/MariaDB 11.4/bin/mariadb.exe"
+                "/c/Program Files/MariaDB 11.2/bin/mariadb.exe"
+                "/c/Program Files/MariaDB 11.0/bin/mariadb.exe"
+                "/c/Program Files/MariaDB 10.11/bin/mariadb.exe"
+                "/c/Program Files/MariaDB 10.6/bin/mariadb.exe"
+                "/c/Program Files/MySQL/MySQL Server 8.4/bin/mysql.exe"
+                "/c/Program Files/MySQL/MySQL Server 8.0/bin/mysql.exe"
+            )
+            ;;
+        *)
+            known_paths=(
+                "/usr/bin/mariadb"
+                "/usr/bin/mysql"
+                "/usr/local/bin/mariadb"
+                "/usr/local/bin/mysql"
+            )
+            ;;
+    esac
+
+    for candidate in "${known_paths[@]}"; do
+        if [[ -x "$candidate" ]]; then
+            CA_DB_CLIENT="$candidate"
+            ca_info "DB 클라이언트 발견 (알려진 경로): $CA_DB_CLIENT"
+            return 0
+        fi
+    done
+
+    if [[ -n "${MYSQL_CMD:-}" ]]; then
+        candidate="$MYSQL_CMD"
+        if [[ "$candidate" == [A-Za-z]:\\* ]] && command -v cygpath >/dev/null 2>&1; then
+            candidate="$(cygpath -u "$candidate")"
+        fi
+        if [[ -x "$candidate" ]]; then
+            CA_DB_CLIENT="$candidate"
+            ca_info "DB 클라이언트 발견 (설정값): $CA_DB_CLIENT"
+            return 0
+        fi
+        if command -v "$candidate" >/dev/null 2>&1; then
+            CA_DB_CLIENT="$(command -v "$candidate")"
+            ca_info "DB 클라이언트 발견 (설정값): $CA_DB_CLIENT"
+            return 0
+        fi
+        ca_error "MYSQL_CMD에 지정한 실행 파일을 찾을 수 없습니다: $MYSQL_CMD"
+        return 1
+    fi
+
+    ca_error "MariaDB/MySQL 클라이언트를 찾지 못했습니다. PATH, 알려진 설치 경로, MYSQL_CMD 설정을 확인해 주세요."
+    return 1
+}
+
+ca_escape_option_value() {
+    local value="$1"
+    value="${value//\\/\\\\}"
+    value="${value//\"/\\\"}"
+    value="${value//$'\n'/\\n}"
+    value="${value//$'\r'/\\r}"
+    printf '%s' "$value"
+}
+
+ca_prepare_temp() {
+    umask 077
+    CA_TEMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/code-analysis.XXXXXX")" || return 1
+    CA_DB_DEFAULTS_FILE="${CA_TEMP_DIR}/client.cnf"
+}
+
+ca_prepare_database() {
+    local escaped_host escaped_port escaped_user escaped_password
+    escaped_host="$(ca_escape_option_value "${DB_HOST}")"
+    escaped_port="$(ca_escape_option_value "${DB_PORT}")"
+    escaped_user="$(ca_escape_option_value "${DB_USER}")"
+    escaped_password="$(ca_escape_option_value "${DB_PASS:-}")"
+    {
+        printf '[client]\n'
+        printf 'host="%s"\n' "$escaped_host"
+        printf 'port="%s"\n' "$escaped_port"
+        printf 'user="%s"\n' "$escaped_user"
+        printf 'password="%s"\n' "$escaped_password"
+        printf 'default-character-set=utf8mb4\n'
+    } > "$CA_DB_DEFAULTS_FILE"
+    CA_DB_NAME="$DB_NAME"
+}
+
+ca_db() {
+    "$CA_DB_CLIENT" "--defaults-extra-file=${CA_DB_DEFAULTS_FILE}" --default-character-set=utf8mb4 "$@" "$CA_DB_NAME"
+}
+
+ca_to_utf8() {
+    if command -v iconv >/dev/null 2>&1; then
+        local tmp_in="$(mktemp "${CA_TEMP_DIR:-/tmp}/utf8_in.XXXXXX")"
+        cat > "$tmp_in"
+        if iconv -f utf-8 -t utf-8 "$tmp_in" >/dev/null 2>&1; then cat "$tmp_in"; else iconv -f cp949 -t utf-8 "$tmp_in" 2>/dev/null || cat "$tmp_in"; fi
+        rm -f "$tmp_in"
+        return 0
+    fi
+    cat
+}
+
+ca_sql_text() {
+    local text="$1"
+    local converted="$(printf '%s' "$text" | ca_to_utf8)"
+    local encoded="$(printf '%s' "$converted" | base64 | tr -d '\r\n')" || return 1
+    printf "CONVERT(FROM_BASE64('%s') USING utf8mb4)" "$encoded"
+}
+
+ca_execute_sql_file() {
+    ca_info "DB 반영을 시작합니다. (파일: ${CA_SQL_FILE})"
+    if ca_db < "$CA_SQL_FILE"; then
+        if [[ "${CA_DEBUG:-0}" == "1" ]]; then
+            ca_info "디버그 모드(-d): DB 반영 후에도 복구 SQL(${CA_SQL_FILE}) 및 상태 파일을 삭제하지 않습니다."
+        else
+            rm -f "$CA_SQL_FILE" "${CA_STATE_FILE:-}"
+        fi
+        return 0
+    else
+        return 1
+    fi
+}
+
+ca_cleanup() {
+    if [[ "${CA_DEBUG:-0}" == "1" ]]; then
+        ca_info "디버그 모드(-d): 임시 작업 디렉터리를 보존합니다. 경로: ${CA_TEMP_DIR:-}"
+    else
+        if [[ -n "${CA_TEMP_DIR:-}" && -d "$CA_TEMP_DIR" ]]; then
+            rm -rf -- "$CA_TEMP_DIR"
+        fi
+    fi
+}
+
+
+---------------- ./code-analysis/config/config.conf ----------------
+# 이 예제 파일을 config.conf로 복사한 뒤, 실제 접속 값은 로컬에서만 입력한다.
+# config.conf에는 DB 비밀번호가 포함되므로 저장소에 커밋하지 않는다.
+
+# [수정 포인트 1] DB 서버 주소 및 포트 설정
+# DB 서버 주소와 포트는 MariaDB/MySQL 클라이언트의 접속 대상이다.
+DB_HOST="127.0.0.1"
+DB_PORT="3306"
+
+# [수정 포인트 2] DB 계정 설정
+# DB 계정은 필요한 테이블의 SELECT/INSERT/DELETE 권한만 부여하는 것을 권장한다.
+DB_USER="madmin"
+DB_PASS="Dawinit1!"
+DB_NAME="mondb"
+
+# [수정 포인트 3] DB 클라이언트 커스텀 경로 (선택 사항)
+# 클라이언트를 자동으로 찾지 못할 경우 아래에 직접 경로를 지정한다.
+# MYSQL_CMD=""
+
+# [수정 포인트 4] 수집 및 파싱 대상 소스 파일 확장자 목록 (콤마 구분, 띄어쓰기 금지)
+# 1번 수집기(collect_sources.sh)와 2번 파서(parse_dependencies.sh)가 바라보는 대상입니다.
+TARGET_EXTENSIONS="sh,ts,sql"
+
+# [수정 포인트 5] 테이블 종속성 파싱 전용 설정 (parse_tables.sh 전용)
+# 테이블 파싱 대상 확장자 지정 (보통 sh에는 테이블이 없으므로 제외)
+TABLE_TARGET_EXTENSIONS="ts,sql"
+# 추출할 테이블명 접두사(Prefix) 목록 파일 경로 (ex: TB_, IF_)
+TABLE_PREFIX_FILE="config/table_prefixes.dat"
+# 12,000여 개 전체 테이블 마스터 목록 파일 경로 (실제 존재하는 테이블인지 검증 용도)
+TABLE_MASTER_FILE="config/table_master.dat"
+
+
+---------------- ./code-analysis/parse_dependencies.sh ----------------
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+source "${SCRIPT_DIR}/common.sh"
+
+usage() {
+    cat <<'USAGE'
+사용법:
+  parse_dependencies.sh [-d] <biz_se_cd>
+옵션:
+  -d    디버그 모드. 종료 후 복구 파일을 삭제하지 않음.
+USAGE
+}
+
+CA_DEBUG=0
+while getopts "dh" opt; do
+    case "$opt" in
+        d) CA_DEBUG=1 ;;
+        h) usage; exit 0 ;;
+        *) usage >&2; exit 2 ;;
+    esac
+done
+shift $((OPTIND - 1))
+if (( $# != 1 )); then usage >&2; exit 2; fi
+
+ca_load_config
+ca_init_logging
+trap 'ca_unexpected_error "$?" "$LINENO"' ERR
+ca_info "종속성 파싱 시작: script=${0##*/}, pid=$$ (디버그: ${CA_DEBUG})"
+
+BIZ_SE_CD="$1"
+ca_find_db_client
+ca_prepare_temp
+trap ca_cleanup EXIT
+ca_prepare_database
+
+BIZ_SQL="$(ca_sql_text "$BIZ_SE_CD")"
+LOG_DIR="${CODE_ANALYSIS_LOG_DIR:-${CA_SCRIPT_DIR}/logs}"
+CA_SQL_FILE="${LOG_DIR%/}/recovery_${BIZ_SE_CD}_${0##*/}.sql"
+CA_STATE_FILE="${LOG_DIR%/}/recovery_${BIZ_SE_CD}_${0##*/}.state"
+RULE_FILE="${CA_TEMP_DIR}/active_rules.tsv"
+LOG_FILE="${CA_TEMP_DIR}/business_logs.tsv"
+PARSED_FILE="${CA_TEMP_DIR}/parsed_content.txt"
+
+RULE_QUERY="SELECT rule_id, REPLACE(REPLACE(TO_BASE64(target_ext), CHAR(10), ''), CHAR(13), ''), REPLACE(REPLACE(TO_BASE64(search_keyword), CHAR(10), ''), CHAR(13), ''), REPLACE(REPLACE(TO_BASE64(ref_type), CHAR(10), ''), CHAR(13), '') FROM terastream_parse_rules WHERE is_active = 'Y' AND ref_type != 'table' ORDER BY rule_id"
+ca_db --batch --skip-column-names --raw -e "$RULE_QUERY" > "$RULE_FILE" || exit 1
+
+TARGET_EXTS="${TARGET_EXTENSIONS:-sh,ts,sql}"
+IFS=',' read -r -a ext_array <<< "$TARGET_EXTS"
+sql_in_clause=""
+for ext in "${ext_array[@]}"; do
+    ext="${ext//[[:space:]]/}"; [[ -n "$ext" ]] && sql_in_clause="${sql_in_clause:+$sql_in_clause,}'${ext,,}'"
+done
+
+LAST_ID=0
+if [[ -f "$CA_STATE_FILE" && -f "$CA_SQL_FILE" ]]; then
+    LAST_ID=$(cat "$CA_STATE_FILE")
+    ca_info "이전 상태 발견: log_id > ${LAST_ID} 부터 이어서(Resume) 파싱합니다."
+else
+    ca_info "새로운 작업을 시작합니다."
+    printf 'START TRANSACTION;\nDELETE D FROM rsync_terastream_deps D JOIN rsync_terastream_logs L ON L.id = D.log_id WHERE L.biz_se_cd = %s;\n' "$BIZ_SQL" > "$CA_SQL_FILE"
+fi
+
+LOG_QUERY="SELECT id, LOWER(file_ext), REPLACE(REPLACE(TO_BASE64(file_name), CHAR(10), ''), CHAR(13), ''), IF(file_content IS NULL, 'NULL', REPLACE(REPLACE(TO_BASE64(file_content), CHAR(10), ''), CHAR(13), '')) FROM rsync_terastream_logs WHERE biz_se_cd = ${BIZ_SQL} AND LOWER(file_ext) IN (${sql_in_clause}) AND id > ${LAST_ID} ORDER BY id"
+ca_db --batch --skip-column-names --raw -e "$LOG_QUERY" > "$LOG_FILE" || exit 1
+
+declare -a RULE_IDS=() RULE_EXTENSIONS=() RULE_KEYWORDS=() RULE_TYPES=()
+while IFS=$'\t' read -r rule_id ext_b64 keyword_b64 type_b64; do
+    [[ -n "$rule_id" ]] || continue
+    RULE_IDS+=("$rule_id"); RULE_EXTENSIONS+=("$(printf '%s' "$ext_b64" | base64 -d)"); RULE_KEYWORDS+=("$(printf '%s' "$keyword_b64" | base64 -d)"); RULE_TYPES+=("$(printf '%s' "$type_b64" | base64 -d)")
+done < "$RULE_FILE"
+
+sql_escape() { local val="$1"; val="${val//\\/\\\\}"; val="${val//\'/\'\'}"; printf "'%s'" "$val"; }
+
+TOTAL_FILES=$(wc -l < "$LOG_FILE" | tr -d '[:space:]')
+if (( TOTAL_FILES == 0 )); then ca_info "파싱할 잔여 파일이 없습니다."; echo "COMMIT;" >> "$CA_SQL_FILE"; ca_execute_sql_file; exit 0; fi
+
+PROCESSED_LOG_COUNT=0
+RESULT_COUNT=0
+START_TIME=$(date +%s)
+
+while IFS=$'\t' read -r log_id file_ext filename_b64 content_b64; do
+    [[ -n "$log_id" ]] || continue
+    ((PROCESSED_LOG_COUNT += 1))
+
+    if (( PROCESSED_LOG_COUNT % 10 == 0 || PROCESSED_LOG_COUNT == TOTAL_FILES )); then
+        NOW=$(date +%s); ELAPSED=$((NOW - START_TIME)); (( ELAPSED == 0 )) && ELAPSED=1
+        PERCENT=$(( PROCESSED_LOG_COUNT * 100 / TOTAL_FILES ))
+        SPEED=$(( PROCESSED_LOG_COUNT / ELAPSED )); (( SPEED == 0 )) && SPEED=1
+        REMAINING_FILES=$(( TOTAL_FILES - PROCESSED_LOG_COUNT ))
+        ETA_SEC=$(( REMAINING_FILES / SPEED ))
+        printf -v ELAPSED_STR '%02d:%02d:%02d' $((ELAPSED/3600)) $(( (ELAPSED%3600)/60 )) $((ELAPSED%60))
+        printf -v ETA_STR '%02d:%02d:%02d' $((ETA_SEC/3600)) $(( (ETA_SEC%3600)/60 )) $((ETA_SEC%60))
+        printf '\r[진행률: %3d%%] (%d/%d) | 추출건수: %d건 | 속도: %d개/초 | 경과: %s | 잔여: %s' "$PERCENT" "$PROCESSED_LOG_COUNT" "$TOTAL_FILES" "$RESULT_COUNT" "$SPEED" "$ELAPSED_STR" "$ETA_STR"
+    fi
+
+    if [[ "$content_b64" == "NULL" ]]; then echo "$log_id" > "$CA_STATE_FILE"; continue; fi
+    printf '%s' "$content_b64" | base64 -d > "$PARSED_FILE" 2>/dev/null || continue
+    
+    applicable_keywords=""
+    declare -A KEYWORD_TO_RULE=()
+    for ((rule_index=0; rule_index<${#RULE_IDS[@]}; rule_index++)); do
+        target_ext="${RULE_EXTENSIONS[rule_index]//[[:space:]]/}"
+        case ",${target_ext,,}," in *,"${file_ext}",*) ;; *) continue ;; esac
+        kw_raw="${RULE_KEYWORDS[rule_index]}"
+        IFS='|' read -r -a kw_tokens <<< "$kw_raw"
+        for kw in "${kw_tokens[@]}"; do
+            kw="${kw#"${kw%%[![:space:]]*}"}"; kw="${kw%"${kw##*[![:space:]]}"}"
+            [[ -n "$kw" ]] || continue
+            KEYWORD_TO_RULE["${kw,,}"]="$rule_index"
+            applicable_keywords="${applicable_keywords:+$applicable_keywords|}${kw}"
+        done
+    done
+
+    [[ -z "$applicable_keywords" ]] && { echo "$log_id" > "$CA_STATE_FILE"; continue; }
+
+    parsed_stream="$(awk -v kws="$applicable_keywords" '
+    BEGIN { IGNORECASE = 1; n = split(kws, arr, "|"); escaped_kws = ""; for (i = 1; i <= n; i++) { kw = arr[i]; gsub(/[][\\.^$*+?(){}|]/, "\\\\&", kw); if (kw != "") escaped_kws = (escaped_kws == "" ? "" : escaped_kws "|") kw; } full_regex = "(" escaped_kws ")[ \t]*=[ \t]*(\"([^\"]*)\"|\x27([^\x27]*)\x27|([^ \t\r\n;]+))" }
+    { line = $0; while (match(line, full_regex)) { val_str = substr(line, RSTART, RLENGTH); match(val_str, /^[ \t]*[^= \t]+/); matched_kw = substr(val_str, RSTART, RLENGTH); gsub(/^[ \t]+|[ \t]+$/, "", matched_kw); sub(/^([^=]+)[ \t]*=[ \t]*/, "", val_str); if (val_str ~ /^".*"$/ || val_str ~ /^\x27.*\x27$/) { val_str = substr(val_str, 2, length(val_str) - 2); } if (val_str != "") { print matched_kw "\t" val_str; } line = substr(line, RSTART + RLENGTH); } }' "$PARSED_FILE")"
+
+    if [[ -z "$parsed_stream" ]]; then echo "$log_id" > "$CA_STATE_FILE"; continue; fi
+
+    declare -A SEEN_TARGETS=()
+    file_sql_buffer=""
+    insert_cnt=0
+
+    while IFS=$'\t' read -r matched_kw ref_target; do
+        [[ -n "$ref_target" ]] || continue
+        rule_idx="${KEYWORD_TO_RULE["${matched_kw,,}"]:-}"; [[ -n "$rule_idx" ]] || continue
+        keyword="${RULE_KEYWORDS[rule_idx]}"
+        ref_type="${RULE_TYPES[rule_idx]}"
+        result_type="$ref_type"
+        dedupe_key="${ref_target,,}"
+
+        if [[ "$ref_type" == "ts_call" && "${keyword,,}" == "projectname" ]]; then
+            ref_target="${ref_target//\\//}"; while [[ "$ref_target" == */ ]]; do ref_target="${ref_target%/}"; done
+            ref_target="${ref_target##*/}"; [[ -z "$ref_target" ]] && continue; dedupe_key="${ref_target,,}"
+        elif [[ "$ref_type" == "ts_call" && "$keyword" == ".cmd" ]]; then
+            if [[ "$ref_target" =~ ([[:alnum:]_.-]+\.(ts|sh)) ]]; then ref_target="${BASH_REMATCH[1]}"; result_type="${BASH_REMATCH[2]}_call"; dedupe_key="${ref_target,,}"; else continue; fi
+        fi
+
+        (( ${#ref_target} > 200 )) && continue
+        [[ -n "${SEEN_TARGETS["$dedupe_key"]+present}" ]] && continue
+        SEEN_TARGETS["$dedupe_key"]=1
+
+        target_sql="$(sql_escape "$ref_target")"
+        type_sql="$(sql_escape "$result_type")"
+
+        # [수정됨] 중복 방지를 위해 개별 INSERT 구문으로 생성
+        file_sql_buffer+="INSERT INTO rsync_terastream_deps (log_id, ref_target, ref_type, synced_at) "
+        file_sql_buffer+="SELECT ${log_id}, ${target_sql}, ${type_sql}, NOW() FROM DUAL "
+        file_sql_buffer+="WHERE NOT EXISTS (SELECT 1 FROM rsync_terastream_deps WHERE log_id = ${log_id} AND ref_target = ${target_sql} AND ref_type = ${type_sql});\n"
+        
+        ((insert_cnt += 1))
+        ((RESULT_COUNT += 1))
+        if (( insert_cnt >= 500 )); then 
+            printf '%b' "$file_sql_buffer" >> "$CA_SQL_FILE"
+            file_sql_buffer=""
+            insert_cnt=0
+        fi
+    done <<< "$parsed_stream"
+    
+    unset SEEN_TARGETS
+    if [[ -n "$file_sql_buffer" ]]; then 
+        printf '%b' "$file_sql_buffer" >> "$CA_SQL_FILE"
+    fi
+    
+    echo "$log_id" > "$CA_STATE_FILE"
+done < "$LOG_FILE"
+
+printf '\nCOMMIT;\n' >> "$CA_SQL_FILE"
+ca_info "파싱 완료. DB 반영 시작"
+if ! ca_execute_sql_file; then exit 1; fi
+ca_info "종속성 파싱 완료"
+
+
+---------------- ./code-analysis/parse_tables.sh ----------------
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+source "${SCRIPT_DIR}/common.sh"
+
+usage() {
+    cat <<'USAGE'
+사용법:
+  parse_tables.sh [-d] <biz_se_cd>
+옵션:
+  -d    디버그 모드. 종료 후 복구 파일을 삭제하지 않음.
+USAGE
+}
+
+CA_DEBUG=0
+while getopts "dh" opt; do
+    case "$opt" in
+        d) CA_DEBUG=1 ;;
+        h) usage; exit 0 ;;
+        *) usage >&2; exit 2 ;;
+    esac
+done
+shift $((OPTIND - 1))
+if (( $# != 1 )); then usage >&2; exit 2; fi
+
+ca_load_config
+ca_init_logging
+trap 'ca_unexpected_error "$?" "$LINENO"' ERR
+ca_info "테이블 파싱 시작: script=${0##*/}, pid=$$ (디버그: ${CA_DEBUG})"
+
+BIZ_SE_CD="$1"
+ca_find_db_client
+ca_prepare_temp
+trap ca_cleanup EXIT
+ca_prepare_database
+
+BIZ_SQL="$(ca_sql_text "$BIZ_SE_CD")"
+LOG_DIR="${CODE_ANALYSIS_LOG_DIR:-${CA_SCRIPT_DIR}/logs}"
+CA_SQL_FILE="${LOG_DIR%/}/recovery_${BIZ_SE_CD}_${0##*/}.sql"
+CA_STATE_FILE="${LOG_DIR%/}/recovery_${BIZ_SE_CD}_${0##*/}.state"
+
+TABLE_EXTS="${TABLE_TARGET_EXTENSIONS:-ts,sql}"
+PREFIX_FILE="${CA_SCRIPT_DIR}/${TABLE_PREFIX_FILE:-config/table_prefixes.dat}"
+MASTER_FILE="${CA_SCRIPT_DIR}/${TABLE_MASTER_FILE:-config/table_master.dat}"
+
+PREFIX_REGEX=""
+while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line//[$'\r\n\t ']/}"; [[ -z "$line" ]] && continue
+    line="$(printf '%s' "$line" | sed -e 's/[][\\.^$*+?(){}|]/\\&/g')"
+    PREFIX_REGEX="${PREFIX_REGEX:+$PREFIX_REGEX|}${line}"
+done < "$PREFIX_FILE"
+ca_info "프리픽스 정규식 빌드 완료: $PREFIX_REGEX"
+
+IFS=',' read -r -a ext_array <<< "$TABLE_EXTS"
+sql_in_clause=""
+for ext in "${ext_array[@]}"; do
+    ext="${ext//[[:space:]]/}"; [[ -n "$ext" ]] && sql_in_clause="${sql_in_clause:+$sql_in_clause,}'${ext,,}'"
+done
+
+LAST_ID=0
+if [[ -f "$CA_STATE_FILE" && -f "$CA_SQL_FILE" ]]; then
+    LAST_ID=$(cat "$CA_STATE_FILE")
+    ca_info "이전 상태 발견: log_id > ${LAST_ID} 부터 이어서(Resume) 파싱합니다."
+else
+    ca_info "새로운 작업을 시작합니다."
+    printf 'START TRANSACTION;\nDELETE D FROM rsync_terastream_deps D JOIN rsync_terastream_logs L ON L.id = D.log_id WHERE L.biz_se_cd = %s AND D.ref_type = '\''table'\'';\n' "$BIZ_SQL" > "$CA_SQL_FILE"
+fi
+
+LOG_FILE="${CA_TEMP_DIR}/business_logs.tsv"
+PARSED_FILE="${CA_TEMP_DIR}/parsed_content.txt"
+
+LOG_QUERY="SELECT id, LOWER(file_ext), REPLACE(REPLACE(TO_BASE64(file_name), CHAR(10), ''), CHAR(13), ''), IF(file_content IS NULL, 'NULL', REPLACE(REPLACE(TO_BASE64(file_content), CHAR(10), ''), CHAR(13), '')) FROM rsync_terastream_logs WHERE biz_se_cd = ${BIZ_SQL} AND LOWER(file_ext) IN (${sql_in_clause}) AND id > ${LAST_ID} ORDER BY id"
+ca_db --batch --skip-column-names --raw -e "$LOG_QUERY" > "$LOG_FILE" || exit 1
+
+sql_escape() { local val="$1"; val="${val//\\/\\\\}"; val="${val//\'/\'\'}"; printf "'%s'" "$val"; }
+
+TOTAL_FILES=$(wc -l < "$LOG_FILE" | tr -d '[:space:]')
+if (( TOTAL_FILES == 0 )); then ca_info "파싱할 잔여 파일이 없습니다."; echo "COMMIT;" >> "$CA_SQL_FILE"; ca_execute_sql_file; exit 0; fi
+
+PROCESSED_LOG_COUNT=0
+RESULT_COUNT=0
+START_TIME=$(date +%s)
+
+while IFS=$'\t' read -r log_id file_ext filename_b64 content_b64; do
+    [[ -n "$log_id" ]] || continue
+    ((PROCESSED_LOG_COUNT += 1))
+
+    if (( PROCESSED_LOG_COUNT % 10 == 0 || PROCESSED_LOG_COUNT == TOTAL_FILES )); then
+        NOW=$(date +%s); ELAPSED=$((NOW - START_TIME)); (( ELAPSED == 0 )) && ELAPSED=1
+        PERCENT=$(( PROCESSED_LOG_COUNT * 100 / TOTAL_FILES ))
+        SPEED=$(( PROCESSED_LOG_COUNT / ELAPSED )); (( SPEED == 0 )) && SPEED=1
+        REMAINING_FILES=$(( TOTAL_FILES - PROCESSED_LOG_COUNT ))
+        ETA_SEC=$(( REMAINING_FILES / SPEED ))
+        printf -v ELAPSED_STR '%02d:%02d:%02d' $((ELAPSED/3600)) $(( (ELAPSED%3600)/60 )) $((ELAPSED%60))
+        printf -v ETA_STR '%02d:%02d:%02d' $((ETA_SEC/3600)) $(( (ETA_SEC%3600)/60 )) $((ETA_SEC%60))
+        printf '\r[진행률: %3d%%] (%d/%d) | 추출건수: %d건 | 속도: %d개/초 | 경과: %s | 잔여: %s' "$PERCENT" "$PROCESSED_LOG_COUNT" "$TOTAL_FILES" "$RESULT_COUNT" "$SPEED" "$ELAPSED_STR" "$ETA_STR"
+    fi
+
+    if [[ "$content_b64" == "NULL" ]]; then echo "$log_id" > "$CA_STATE_FILE"; continue; fi
+    printf '%s' "$content_b64" | base64 -d > "$PARSED_FILE" 2>/dev/null || continue
+
+    parsed_tables="$(awk -v pref="$PREFIX_REGEX" '
+    BEGIN { IGNORECASE = 1; regex = "(" pref ")[A-Za-z0-9_]+" }
+    FNR == NR { gsub(/^[ \t\r]+|[ \t\r]+$/, "", $0); if ($0 != "") master[toupper($0)] = 1; next }
+    { line = $0; while (match(line, regex)) { val = substr(line, RSTART, RLENGTH); key = toupper(val); if ((key in master) && !(key in seen)) { seen[key] = 1; print val } line = substr(line, RSTART + RLENGTH) } }' "$MASTER_FILE" "$PARSED_FILE")"
+
+    if [[ -z "$parsed_tables" ]]; then echo "$log_id" > "$CA_STATE_FILE"; continue; fi
+
+    file_sql_buffer=""
+    insert_cnt=0
+
+    while IFS= read -r ref_target; do
+        [[ -n "$ref_target" ]] || continue
+        target_sql="$(sql_escape "$ref_target")"
+        type_sql="'table'"
+        
+        # [수정됨] 중복 방지를 위해 개별 INSERT 구문으로 생성
+        file_sql_buffer+="INSERT INTO rsync_terastream_deps (log_id, ref_target, ref_type, synced_at) "
+        file_sql_buffer+="SELECT ${log_id}, ${target_sql}, ${type_sql}, NOW() FROM DUAL "
+        file_sql_buffer+="WHERE NOT EXISTS (SELECT 1 FROM rsync_terastream_deps WHERE log_id = ${log_id} AND ref_target = ${target_sql} AND ref_type = ${type_sql});\n"
+        
+        ((insert_cnt += 1))
+        ((RESULT_COUNT += 1))
+        if (( insert_cnt >= 500 )); then 
+            printf '%b' "$file_sql_buffer" >> "$CA_SQL_FILE"
+            file_sql_buffer=""
+            insert_cnt=0 
+        fi
+    done <<< "$parsed_tables"
+
+    if [[ -n "$file_sql_buffer" ]]; then 
+        printf '%b' "$file_sql_buffer" >> "$CA_SQL_FILE"
+    fi
+    
+    echo "$log_id" > "$CA_STATE_FILE"
+done < "$LOG_FILE"
+
+printf '\nCOMMIT;\n' >> "$CA_SQL_FILE"
+ca_info "파싱 완료. DB 반영 시작"
+if ! ca_execute_sql_file; then exit 1; fi
+ca_info "테이블 파싱 완료"
+
+

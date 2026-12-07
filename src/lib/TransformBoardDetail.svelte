@@ -2,10 +2,11 @@
   import { onMount } from "svelte";
   import * as XLSX from "xlsx";
   import DonutChart from "./DonutChart.svelte";
-  import { rooturl, intlMs } from "../aqtstore";
+  import { isLogged, rooturl, intlMs } from "../aqtstore";
   import TransformBoard from "./TransformBoard.svelte";
   import DashBoard from "./DashBoard.svelte";
   import { writable } from "svelte/store";
+  import { DateTimeInput } from "./components/common";
 
   export let mid;
   export let wsts;
@@ -158,6 +159,8 @@
 
   // 각 로우(시작날짜,종료날짜) 클릭 시 체크박스 상태 변경
   function toggleCheckboxrow(index: number) {
+    if ($isLogged !== 1) return;
+
     if (paginatedlist[index].checked == false) {
       paginatedlist[index].checked = !paginatedlist[index].checked;
     }
@@ -239,6 +242,8 @@
   };
   // 저장 버튼 클릭 시 처리 함수
   const onSave = () => {
+    if ($isLogged !== 1) return;
+
     // 선택된 항목 확인
     const selectedItems = paginatedlist.filter((item) => item.checked);
     if (selectedItems.length === 0) {
@@ -391,17 +396,19 @@
                     <option value={item.value}>{item.label}</option>
                   {/each}
                 </select>
-                <button
-                  class="{isPast || wsts == 2
-                    ? 'bg-gray-400 cursor-not-allowed'
-                    : 'bg-blue-500 hover:bg-blue-700'} text-white py-2 px-4 rounded"
-                  on:click={() => {
-                    if (!isPast && wsts != 2) onSave();
-                  }}
-                  disabled={isPast || wsts == 2}
-                >
-                  저장
-                </button>
+                {#if $isLogged === 1}
+                  <button
+                    class="{isPast || wsts == 2
+                      ? 'bg-gray-400 cursor-not-allowed'
+                      : 'bg-blue-500 hover:bg-blue-700'} text-white py-2 px-4 rounded"
+                    on:click={() => {
+                      if (!isPast && wsts != 2) onSave();
+                    }}
+                    disabled={isPast || wsts == 2}
+                  >
+                    저장
+                  </button>
+                {/if}
               {:else}{/if}
               <!-- <button  class="bg-blue-500 hover:bg-blue-700 text-white py-2 px-4 rounded"on:click={() =>{TransformBoardSave()}}> -->
               <button
@@ -487,7 +494,7 @@
                         type="checkbox"
                         bind:checked={selectAll}
                         on:change={toggleAll}
-                        disabled={wsts == 2 || isPast}
+                        disabled={$isLogged !== 1 || wsts == 2 || isPast}
                       /></th
                     >
                     <th
@@ -551,14 +558,13 @@
                           <td
                             class="p-3 px-5 border border-white sticky left-0 bg-gray-500"
                           >
-                            <!-- <input type="checkbox"  bind:checked={item.checked} on:change={toggleItem} /> 개별 체크박스 선택 시 전체 선택 상태 업데이트 -->
-                            <!-- <input type="checkbox"  checked /> -->
                             <input
                               type="checkbox"
                               bind:checked={item.checked}
                               disabled={(item.original_wstat == 2 &&
                                 item.actendt) ||
-                                isPast}
+                                isPast ||
+                                $isLogged !== 1}
                             />
                           </td>
                           <td
@@ -676,13 +682,14 @@
                             class="p-3 px-5 border border-white"
                             on:click={() => toggleCheckboxrow(index)}
                           >
-                            <input
-                              type="datetime-local"
+                            <DateTimeInput
                               bind:value={item.actstdt}
-                              class="bg-transparent"
+                              ariaLabel="실제 시작 일시"
+                              className="bg-transparent"
                               disabled={(item.original_wstat == 2 &&
                                 item.actendt) ||
-                                isPast}
+                                isPast ||
+                                $isLogged !== 1}
                             />
                             <!-- <input type="text" bind:value={item.actstdt}  class="bg-transparent"/> -->
                           </td>
@@ -698,13 +705,14 @@
                             {#if item.actendt == "1900-01-01 00:00:00"}
                               {(item.actendt = "")}
                             {/if}
-                            <input
-                              type="datetime-local"
+                            <DateTimeInput
                               bind:value={item.actendt}
-                              class="bg-transparent"
+                              ariaLabel="실제 종료 일시"
+                              className="bg-transparent"
                               disabled={(item.original_wstat == 2 &&
                                 item.actendt) ||
-                                isPast}
+                                isPast ||
+                                $isLogged !== 1}
                             />
                           </td>
                           <td class="p-3 px-5 border border-white">
@@ -748,7 +756,8 @@
                               on:change={handleChange}
                               disabled={(item.original_wstat == 2 &&
                                 item.actendt) ||
-                                isPast}
+                                isPast ||
+                                $isLogged !== 1}
                             >
                               {#each selectedStatus as item}
                                 <option value={item.value}>{item.label}</option>
@@ -775,8 +784,6 @@
                             : ''}"
                         >
                           <td class="p-3 px-5 border border-white">
-                            <!-- <input type="checkbox"  bind:checked={item.checked} on:change={toggleItem} /> 개별 체크박스 선택 시 전체 선택 상태 업데이트 -->
-                            <!-- <input type="checkbox"  checked /> -->
                             <input type="checkbox" disabled />
                           </td>
                           <td class="p-3 px-5 border border-white">
@@ -897,18 +904,18 @@
                                 <input type="text" bind:value={item.actstdt} class="bg-transparent" disabled/> 
                               </td> -->
                           <td class="p-3 px-5 border border-white">
-                            <input
-                              type="datetime-local"
+                            <DateTimeInput
                               bind:value={item.actstdt}
-                              class="bg-transparent"
+                              ariaLabel="실제 시작 일시"
+                              className="bg-transparent"
                               disabled
                             />
                           </td>
                           <td class="p-3 px-5 border border-white">
-                            <input
-                              type="datetime-local"
+                            <DateTimeInput
                               bind:value={item.actendt}
-                              class="bg-transparent"
+                              ariaLabel="실제 종료 일시"
+                              className="bg-transparent"
                               disabled
                             />
                           </td>
