@@ -1,7 +1,7 @@
 #!/bin/bash
 # ==============================================================================
 # Script Name : 02_convert_file.sh
-# Description : SED 규칙 기반 KSH->Bash 구문 변환 및 Here-Doc 자동 복구(Auto-Healer)
+# Description : Here-Doc 정밀 보호(Auto-Healer) + SED 규칙 기반 KSH->Bash 변환
 # ==============================================================================
 set -eo pipefail
 SCRIPT_TAG="02"
@@ -27,14 +27,18 @@ fi
 
 echo "▶ [PHASE 2] SED 규칙 변환 적용..."
 
+# 마커가 붙은 Here-Doc 내부 라인과 순수 주석 라인(Shebang 제외)은 치환에서 완벽 보호
 cat << 'SEDRULE' > "$COMPILED_RULE"
-/<<[[:space:]]*-*[[:space:]]*['"]\{0,1\}[A-Za-z0-9_]\{1,\}['"]\{0,1\}/,/^[[:space:]]*['"]\{0,1\}[A-Za-z0-9_]\{1,\}['"]\{0,1\}[[:space:]]*$/ b
+/^__KSH2BASH_HDOC__/ b
+/^[[:space:]]*#[^!]/ b
+/^[[:space:]]*#$/ b
 
 SEDRULE
 
 for rule_file in "${rule_files[@]}"; do
     [ -f "$rule_file" ] || continue
     awk '
+        { sub(/\r$/, "", $0) }
         /^[[:space:]]*#![^[:space:]]+/ {
             line = $0
             if (match(line, /[[:space:]]*->[[:space:]]*/)) {
@@ -88,41 +92,42 @@ sed -n -f "$COMPILED_RULE" /dev/null 2>/dev/null || throw_exception ERR_SED_0202
 TOTAL_FILES=$(find "$TARGET_DIR" -type f ! -name "_compiled_rules.sed" | wc -l | tr -d ' ')
 CURRENT_CNT=0
 
-find "$TARGET_DIR" -type f ! -name "_compiled_rules.sed" -print0 | while IFS= read -r -d '' target_file; do
+while IFS= read -r -d '' target_file; do
     CURRENT_CNT=$((CURRENT_CNT + 1))
     mime_type=$(file --mime-type -b "$target_file" 2>/dev/null || echo "text/plain")
-    if [[ "$mime_type" == *"octet-stream"* ]] || [[ "$mime_type" == *"executable"* ]]; then
+    if [[ "$mime_type" == *"octet-stream"* ]] || [[ "$mime_type" == *"application/x-executable"* ]] || [[ "$mime_type" == *"application/x-sharedlib"* ]]; then
         if [ "$DEBUG_MODE" -eq 1 ]; then echo "  [SKIP ][02] $target_file (REASON: BINARY_FILE)"; fi
         continue
     fi
 
     log_progress "02" "[$CURRENT_CNT/$TOTAL_FILES] 룰 적용 중: $(basename "$target_file")"
 
+    # 1단계: CRLF 정제 + Here-Doc 자동 교정 및 본문 보호 마커(__KSH2BASH_HDOC__) 부착
     awk '
     BEGIN { expected_tag = ""; inside = 0 }
     {
+        sub(/\r$/, "", $0)
         line = $0
-        
+
         if (inside == 1) {
             clean_line = line
             sub(/^[ \t]+/, "", clean_line)
-            sub(/[ \t\r]+$/, "", clean_line)
+            sub(/[ \t]+$/, "", clean_line)
 
             if (clean_line == expected_tag) {
-                line = expected_tag
+                print "__KSH2BASH_HDOC__" expected_tag
                 inside = 0
-            }
-            else if ((expected_tag == "EOJ" && clean_line == "EOF") || (expected_tag == "EOF" && clean_line == "EOJ")) {
-                line = expected_tag
+            } else if ((expected_tag == "EOJ" && clean_line == "EOF") || (expected_tag == "EOF" && clean_line == "EOJ")) {
+                print "__KSH2BASH_HDOC__" expected_tag
                 inside = 0
+            } else {
+                print "__KSH2BASH_HDOC__" line
             }
-            
-            print line
         } else {
             print line
-            if (match(line, /<<[ \t]*-?[ \t]*["\047]?[A-Za-z0-9_]+["\047]?/)) {
+            if (line !~ /^[ \t]*#/ && line !~ /<<</ && match(line, /<<[ \t]*-?[ \t]*\\?["\047]?[A-Za-z0-9_]+["\047]?/)) {
                 raw_tag = substr(line, RSTART, RLENGTH)
-                sub(/<<[ \t]*-?[ \t]*/, "", raw_tag)
+                sub(/^<<[ \t]*-?[ \t]*\\?/, "", raw_tag)
                 gsub(/["\047]/, "", raw_tag)
                 expected_tag = raw_tag
                 inside = 1
@@ -130,27 +135,22 @@ find "$TARGET_DIR" -type f ! -name "_compiled_rules.sed" -print0 | while IFS= re
         }
     }
     ' "$target_file" > "${target_file}.healed" 2>/dev/null || true
-    
+
     if [ -s "${target_file}.healed" ]; then
-        mv "${target_file}.healed" "$target_file"
+        cat "${target_file}.healed" > "$target_file"
+        rm -f "${target_file}.healed"
     else
         rm -f "${target_file}.healed"
     fi
 
+    # 2단계: 컴파일된 SED 규칙 일괄 적용
     try_with_code ERR_SED_0203 "SED 치환 적용 ($target_file)" sed -i -f "$COMPILED_RULE" "$target_file" || true
-done
-log_progress_end
 
-# ==============================================================================
-# [추가] 작업 디렉터리(tmp_) 내 변환 대상 파일의 윈도우 개행문자(^M / CR) 일괄 제거
-# ==============================================================================
-log_info "작업 디렉터리 개행문자(CRLF -> LF) 일괄 정제 중..."
-find "$TARGET_DIR" -type f ! -name "_compiled_rules.sed" -print0 | while IFS= read -r -d '' clean_file; do
-    mime_type=$(file --mime-type -b "$clean_file" 2>/dev/null || echo "text/plain")
-    if [[ "$mime_type" != *"octet-stream"* ]] && [[ "$mime_type" != *"executable"* ]]; then
-        sed -i 's/\r$//' "$clean_file" 2>/dev/null || true
-    fi
-done
+    # 3단계: Here-Doc 보호 마커 제거 및 잔여 CR(\r) 최종 정제
+    sed -i -e 's/^__KSH2BASH_HDOC__//' -e 's/\r$//' "$target_file" 2>/dev/null || true
+
+done < <(find "$TARGET_DIR" -type f ! -name "_compiled_rules.sed" -print0)
+log_progress_end
 
 if [ "$DEBUG_MODE" -eq 1 ]; then
     log_info "DEBUG MODE: SED 규칙 파일 보존 ($COMPILED_RULE)"
@@ -158,4 +158,4 @@ else
     rm -f "$COMPILED_RULE"
 fi
 
-log_info "SED 규칙 변환 처리 완료"
+log_info "SED 규칙 변환 및 개행문자(LF) 정제 완료"
