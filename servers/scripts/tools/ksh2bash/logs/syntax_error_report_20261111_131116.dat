@@ -1,2 +1,0 @@
-﻿파일 경로,라인 번호,파일명,오류 내용,해당 쉘 구문,수정 가이드
-"test_heredoc_error.sh",41,"test_heredoc_error.sh","Bash 문법 오류","/c/k2bTest/ksh2bash_project/tmp_report_test/test_heredoc_error.sh: line 41: warning: here-document at line 38 delimited by end-of-file (wanted `EOF')","문법 검증 및 수정 필요"

@@ -1,6 +1,0 @@
-﻿파일 경로,라인 번호,파일명,오류 내용,해당 쉘 구문,수정 가이드
-"test_heredoc_error.sh",1,"test_heredoc_error.sh","Shebang 변경"," #!/bin/ksh"," #!/bin/bash"
-"test_heredoc_error.sh",7,"test_heredoc_error.sh","print 명령어"," print -u2 ""▶ DB 마이그레이션 작업 시작..."""," echo ""▶ DB 마이그레이션 작업 시작..."""
-"test_heredoc_error.sh",15,"test_heredoc_error.sh","다중 라인(Here-Doc) 구조 교정"," EOF  "," EOF"
-"test_heredoc_error.sh",26,"test_heredoc_error.sh","다중 라인(Here-Doc) 구조 교정"," EOF"," EOJ"
-"test_heredoc_error.sh",30,"test_heredoc_error.sh","print 명령어"," print -u2 ""▶ 후속 작업 진행 중..."""," echo ""▶ 후속 작업 진행 중..."""

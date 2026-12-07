@@ -64,7 +64,7 @@ const buildTopDownQuery = ({
                   AND EXISTS (
                     SELECT JOB_ID
                       FROM BATCH_JOB_MST m
-                     WHERE L.file_name = M.JOB_ID
+                     WHERE L.file_name = M.BATCH_EXEC_FILE
                        AND L.BIZ_SE_CD = M.BIZ_SE_CD
                   )
                   AND L.file_name LIKE CONCAT('%', ?, '%')
@@ -79,6 +79,7 @@ const buildTopDownQuery = ({
                     R.root_id,
                     R.root_file_name,
                     R.root_biz_se_cd,
+                    CAST(R.root_id AS CHAR) AS parent_log_id,
                     CAST(NULL AS UNSIGNED) AS parent_node_id,
                     D.dep_id AS node_id,
                     R.root_file_name AS parent_file_name,
@@ -97,6 +98,7 @@ const buildTopDownQuery = ({
                     T.root_id,
                     T.root_file_name,
                     T.root_biz_se_cd,
+                    CAST(L.id AS CHAR) AS parent_log_id,
                     T.node_id AS parent_node_id,
                     D.dep_id AS node_id,
                     L.file_name AS parent_file_name,
@@ -124,6 +126,7 @@ const buildTopDownQuery = ({
                     T.root_id,
                     T.root_file_name,
                     T.root_biz_se_cd,
+                    CAST(L.id AS CHAR) AS parent_log_id,
                     T.node_id AS parent_node_id,
                     D.dep_id AS node_id,
                     L.file_name AS parent_file_name,
@@ -151,6 +154,7 @@ const buildTopDownQuery = ({
                     T.root_id,
                     T.root_file_name,
                     T.root_biz_se_cd,
+                    CAST(L.id AS CHAR) AS parent_log_id,
                     T.node_id AS parent_node_id,
                     D.dep_id AS node_id,
                     L.file_name AS parent_file_name,
@@ -190,6 +194,7 @@ const buildTopDownQuery = ({
                 T.root_id AS root_id,
                 T.root_file_name AS root_file_name,
                 T.root_biz_se_cd AS root_biz_se_cd,
+                T.parent_log_id AS parent_log_id,
                 BIZ_CODE.code_nm AS root_biz_se_nm,
                 DEPT_CODE.code_nm AS root_dept_nm,
                 T.parent_file_name AS parent_file_name,
@@ -249,6 +254,15 @@ const tdependencyTrace = {
         return rows;
     },
 
+    findFileContent: async (logId) => {
+        const rows = await mondb.query(`
+            SELECT file_content
+            FROM rsync_terastream_logs
+            WHERE id = ?
+        `, [logId]);
+        return rows[0] ?? null;
+    },
+
     findTopDown: async ({ fileName, refType = '', bizSeCd = '', deptSeCd = '', srcServer, tgtServer }) => {
         const query = buildTopDownQuery({
             fileName, refType, bizSeCd, deptSeCd, srcServer, tgtServer
@@ -277,7 +291,7 @@ const tdependencyTrace = {
               AND EXISTS (
                     SELECT JOB_ID
                       FROM BATCH_JOB_MST m
-                     WHERE L.file_name = M.JOB_ID
+                     WHERE L.file_name = M.BATCH_EXEC_FILE
                        AND L.BIZ_SE_CD = M.BIZ_SE_CD
                   )
               AND L.file_name LIKE CONCAT('%', ?, '%')

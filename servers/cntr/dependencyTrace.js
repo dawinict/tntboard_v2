@@ -70,6 +70,24 @@ router.get('/ref-types', async (req, res) => {
     }
 });
 
+router.get('/file-content/:logId', async (req, res) => {
+    const { logId } = req.params;
+    if (!/^[1-9]\d{0,19}$/.test(logId)) {
+        return res.status(400).json({ message: '파일 ID가 올바르지 않습니다.' });
+    }
+
+    try {
+        const row = await tdependencyTrace.findFileContent(logId);
+        if (!row) {
+            return res.status(404).json({ message: '요청한 파일을 찾을 수 없습니다.' });
+        }
+        res.json(row);
+    } catch (err) {
+        console.error('소스 파일 내용 조회 오류:', err);
+        res.status(500).json({ message: '소스 파일 내용 조회에 실패했습니다.' });
+    }
+});
+
 router.get('/top-down', async (req, res) => {
     const filters = validateTopDownQuery(req.query, res);
     if (!filters) return;

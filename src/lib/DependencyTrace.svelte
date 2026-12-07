@@ -5,6 +5,7 @@
   import * as XLSX from "xlsx-js-style";
   import { CommonCodeCascade } from "./components/common";
   import SourceTransferStatusModal from "./components/SourceTransferStatusModal.svelte";
+  import SourceFileContentModal from "./components/SourceFileContentModal.svelte";
 
   export let initialSearch: { deptSeCd: string; bizSeCd: string; jobId: string } | null = null;
   const dispatch = createEventDispatcher<{ initialSearchConsumed: void }>();
@@ -24,6 +25,7 @@
     root_biz_se_cd: string;
     root_biz_se_nm: string | null;
     root_dept_nm: string | null;
+    parent_log_id: number | string;
     parent_file_name: string;
     parent_file_ext: string;
     current_target: string;
@@ -94,6 +96,10 @@
   let contentRows: ContentMatchRow[] = [];
   let selectedContentLogIds: string[] = [];
   let showTransferStatus = false;
+  let showFileContent = false;
+  let selectedFileLogId: number | string | null = null;
+  let selectedFileName = "";
+  let selectedFileExt = "";
   let loading = false;
   let exportingTopDown = false;
   let loadingServerPairs = false;
@@ -207,6 +213,13 @@
     if (nextExpandedNodeIds.has(sortPath)) nextExpandedNodeIds.delete(sortPath);
     else nextExpandedNodeIds.add(sortPath);
     expandedNodeIds = nextExpandedNodeIds;
+  }
+
+  function showCallerFileContent(row: TopDownRow) {
+    selectedFileLogId = row.parent_log_id;
+    selectedFileName = row.parent_file_name;
+    selectedFileExt = row.parent_file_ext;
+    showFileContent = true;
   }
 
   function businessCodeName(codeId: string) {
@@ -697,6 +710,12 @@
           srcServer={selectedPair?.srcServer ?? ""}
           tgtServer={selectedPair?.tgtServer ?? ""}
         />
+        <SourceFileContentModal
+          bind:open={showFileContent}
+          logId={selectedFileLogId}
+          fileName={selectedFileName}
+          fileExt={selectedFileExt}
+        />
         <table class="w-full min-w-[600px] border-collapse text-sm">
           <thead class="bg-zinc-600">
             <tr>
@@ -774,7 +793,13 @@
                     </div>
                   </td>
                   <td class="border border-gray-600 p-2 text-center">{row.depth}</td>
-                  <td class="border border-gray-600 p-2">{row.parent_file_name} <span class="text-gray-400">({row.parent_file_ext})</span></td>
+                  <td class="border border-gray-600 p-2">
+                    <button
+                      type="button"
+                      class="text-left text-sky-300 underline decoration-dotted underline-offset-2 hover:text-sky-100"
+                      on:click={() => showCallerFileContent(row)}
+                    >{row.parent_file_name} <span class="text-gray-400">({row.parent_file_ext})</span></button>
+                  </td>
                   <td class="border border-gray-600 p-2 text-center">{row.current_target_type}</td>
                 </tr>
               {/each}
