@@ -19,6 +19,7 @@
   import CommonCodeManagement from "./lib/CommonCodeManagement.svelte";
   import ParserRuleManagement from "./lib/ParserRuleManagement.svelte";
   import BatchJobManagement from "./lib/BatchJobManagement.svelte";
+  import BatchChainList from "./lib/BatchChainList.svelte";
   import CommonCodeComponentExample from "./lib/CommonCodeComponentExample.svelte";
   import type { Component } from "svelte";
   import { isLogged, userid, t } from "./aqtstore";
@@ -39,6 +40,7 @@
     { pageNm: "소스분석", cnm: DependencyTrace },
     { pageNm: "데이터검증", cnm: DataVerification },
     { pageNm: "배치작업", cnm: BatchJobManagement },
+    { pageNm: "배치체인", cnm: BatchChainList },
     { pageNm: "이행", cnm: TransformBoard },
 
     { pageNm: "관리자", cnm: UserUploadManagement }
