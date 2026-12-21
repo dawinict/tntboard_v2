@@ -54,6 +54,7 @@
     db_table: string;
     sql_file: string | null;
     program_file: string | null;
+    program_log_id: number | string | null;
     scheduler_file: string | null;
   };
   type ContentMatchRow = {
@@ -97,6 +98,7 @@
   let selectedContentLogIds: string[] = [];
   let showTransferStatus = false;
   let showFileContent = false;
+  let showFileContentBottomUpRow = false;
   let selectedFileLogId: number | string | null = null;
   let selectedFileName = "";
   let selectedFileExt = "";
@@ -221,6 +223,19 @@
     selectedFileExt = row.parent_file_ext;
     showFileContent = true;
   }
+
+  function showCallerFileContentBottomUpRow(row: BottomUpRow) {
+  if (!row.program_file || !row.program_log_id) return;
+
+  const ext = row.program_file.includes(".")
+    ? row.program_file.split(".").pop() ?? ""
+    : "";
+
+  selectedFileLogId = row.program_log_id;
+  selectedFileName = row.program_file;
+  selectedFileExt = ext;
+  showFileContentBottomUpRow = true;
+}
 
   function businessCodeName(codeId: string) {
     return businessCodes.find((code) => code.code_id === codeId)?.code_nm ?? codeId;
@@ -836,6 +851,12 @@
             disabled={!bottomUpRows.length || loading}
           >엑셀 다운로드{bottomUpRows.length ? ` (${bottomUpRows.length}건)` : ""}</button>
         </div>
+        <SourceFileContentModal
+          bind:open={showFileContentBottomUpRow}
+          logId={selectedFileLogId}
+          fileName={selectedFileName}
+          fileExt={selectedFileExt}
+        />
         <table class="w-full min-w-[700px] border-collapse text-sm">
           <thead class="bg-zinc-600">
             <tr>
@@ -857,7 +878,21 @@
                   <td class="border border-gray-600 p-2">{row.biz_se_nm ?? row.biz_se_cd}</td>
                   <td class="border border-gray-600 p-2">{row.db_table}</td>
                  <!-- <td class="border border-gray-600 p-2">{row.sql_file ?? "-"}</td> --> 
-                  <td class="border border-gray-600 p-2">{row.program_file ?? "-"}</td>
+                 <!-- <td class="border border-gray-600 p-2">{row.program_file ?? "-"} -->
+                  <td class="border border-gray-600 p-2">
+                      {#if row.program_file && row.program_log_id}
+                        <button
+                          type="button"
+                          class="text-left text-sky-300 underline decoration-dotted underline-offset-2 hover:text-sky-100"
+                          on:click={() => showCallerFileContentBottomUpRow(row)}
+                        >
+                          {row.program_file}
+                        </button>
+                      {:else}
+                        {row.program_file ?? "-"}
+                      {/if}
+
+                  </td>
                   <td class="border border-gray-600 p-2">{row.scheduler_file ?? "-"}</td>
                 </tr>
               {/each}

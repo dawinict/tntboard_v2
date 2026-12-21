@@ -60,6 +60,16 @@ router.get('/servers', async (req, res) => {
     }
 });
 
+router.get('/summary', async (req, res) => {
+    try {
+        const rows = await tdependencyTrace.findBusinessCodeSummary();
+        res.json(rows);
+    } catch (err) {
+        console.error('소스 분석 메뉴 요약 조회 오류:', err);
+        res.status(500).json({ message: '소스 분석 메뉴 요약 조회에 실패했습니다.' });
+    }
+});
+
 router.get('/ref-types', async (req, res) => {
     try {
         const rows = await tdependencyTrace.findReferenceTypes();

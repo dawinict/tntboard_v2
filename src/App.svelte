@@ -7,6 +7,7 @@
   import DataVerification from "./lib/DataVerification.svelte";
   import DataVerification2 from "./lib/DataVerification2.svelte";
   import DependencyTrace from "./lib/DependencyTrace.svelte";
+  import SourceMenuSummary from "./lib/SourceMenuSummary.svelte";
   import TransferHistory from "./lib/TransferHistory.svelte";
   import Login from "./lib/Login.svelte";
   import HelpManagement from "./lib/HelpManagement.svelte";
@@ -229,6 +230,34 @@
                           </ul>
                         </div>
                       </div>
+                    {:else if item.pageNm === "소스분석"}
+                      <div class="group relative dropdown px-4 rounded-md px-3 py-2 text-sm font-medium text-gray-300">
+                        <a
+                          href="#"
+                          class="rounded-md px-3 py-2 text-sm font-medium {idx === menuIdx
+                            ? 'text-white bg-gray-900'
+                            : 'text-gray-300 hover:bg-gray-700 hover:text-white'}"
+                          on:click|preventDefault={() => {
+                            cnm = DependencyTrace;
+                            pageNm = item.pageNm;
+                            menuIdx = idx;
+                          }}
+                        >소스분석</a>
+                        <div class="group-hover:block dropdown-menu absolute hidden h-auto">
+                          <ul class="top-0 w-48 bg-gray-900 shadow px-6 py-1">
+                            <li class="py-1">
+                              <a
+                                href="#"
+                                class="menu-item"
+                                on:click|preventDefault={() => {
+                                  cnm = SourceMenuSummary;
+                                  pageNm = "메뉴 요약";
+                                  menuIdx = idx;
+                                }}>메뉴 요약</a>
+                            </li>
+                          </ul>
+                        </div>
+                      </div>
                     {:else}
                       <a
                         href="#"
@@ -269,6 +298,8 @@
           initialSearch={sourceTraceRequest}
           on:initialSearchConsumed={() => (sourceTraceRequest = null)}
         />
+      {:else if cnm === SourceMenuSummary}
+        <SourceMenuSummary />
       {:else}
         <svelte:component this={cnm}></svelte:component>
       {/if}
