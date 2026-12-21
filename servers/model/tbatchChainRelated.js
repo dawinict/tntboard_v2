@@ -22,7 +22,8 @@ import mondb from '../db/dbconn.js';
  *          logId: 수집된 파일이면 rsync_terastream_logs.id (화면에서 눌러 file_content 를 볼 때 사용)
  *          type: TS | C | SH | SQL | SQL_TEXT | IN | OUT | (그 외 ref_type 대문자)
  * @typedef {{ name: string, access: string, via?: string }} RelatedTable   access: 수집 데이터에 없어서 ''
- * @typedef {{ jobId: string, files: RelatedFile[], tables: RelatedTable[], source: string, collected: number }} RelatedInfo
+ * @typedef {{ logId: string, name: string, bizSeCd: string, servers: string }} ScriptSource  스크립트 본인의 수집 행
+ * @typedef {{ jobId: string, scripts: ScriptSource[], files: RelatedFile[], tables: RelatedTable[], source: string, collected: number }} RelatedInfo
  *          collected: rsync_terastream_logs 에서 찾은 같은 이름의 쉘 수 (0 이면 아직 수집 안 된 스크립트)
  */
 
@@ -81,7 +82,9 @@ const RELATED_SQL = `
            AND ${SAME_SOURCE}
          WHERE S.ref_type = 'ts_call'
     )
-    SELECT 0 AS lvl, CAST(id AS CHAR) AS dep_key, NULL AS ref_type, NULL AS ref_target, NULL AS file_name,
+    -- level 0 행은 ref_type 자리에 업무구분, ref_target 자리에 서버쌍을 담아 돌려줌
+    SELECT 0 AS lvl, CAST(id AS CHAR) AS dep_key, biz_se_cd AS ref_type,
+           CONCAT(IFNULL(src_server, ''), ' → ', IFNULL(tgt_server, '')) AS ref_target, file_name,
            CAST(id AS CHAR) AS log_id
       FROM sh
     UNION ALL
@@ -121,7 +124,11 @@ function toRelatedInfo(jobId, rows) {
         addFile({ type: fileType(refType), name: refTarget, ...(via ? { via } : {}) });
     };
 
-    const collected = rows.filter((r) => r.lvl === 0).length;
+    // 스크립트 본인 (같은 이름이 여러 업무구분·서버쌍에 수집돼 있으면 여러 개)
+    const scripts = rows
+        .filter((r) => r.lvl === 0)
+        .map((r) => ({ logId: r.log_id, name: r.file_name, bizSeCd: r.ref_type ?? '', servers: r.ref_target ?? '' }));
+    const collected = scripts.length;
     const programsByDep = new Map();   // 호출 참조(dep) → 찾은 실제 파일들 (logId → 파일명)
     for (const r of rows) {
         if (r.lvl !== 2) continue;
@@ -148,7 +155,7 @@ function toRelatedInfo(jobId, rows) {
         if (r.lvl === 3) addRef(r.ref_type, r.ref_target, r.file_name);
     }
 
-    return { jobId, files, tables, source: 'db', collected };
+    return { jobId, scripts, files, tables, source: 'db', collected };
 }
 
 const tbatchChainRelated = {

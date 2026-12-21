@@ -40,7 +40,6 @@
     { pageNm: "소스분석", cnm: DependencyTrace },
     { pageNm: "데이터검증", cnm: DataVerification },
     { pageNm: "배치작업", cnm: BatchJobManagement },
-    { pageNm: "배치체인", cnm: BatchChainList },
     { pageNm: "이행", cnm: TransformBoard },
 
     { pageNm: "관리자", cnm: UserUploadManagement }
@@ -216,6 +215,16 @@
                                   pageNm = "배치작업이력";
                                   menuIdx = idx;
                                 }}>배치작업이력</a>
+                            </li>
+                            <li class="py-1">
+                              <a
+                                href="#"
+                                class="menu-item"
+                                on:click|preventDefault={() => {
+                                  cnm = BatchChainList;
+                                  pageNm = "배치체인";
+                                  menuIdx = idx;
+                                }}>배치체인</a>
                             </li>
                           </ul>
                         </div>

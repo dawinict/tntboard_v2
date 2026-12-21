@@ -8,7 +8,8 @@
   type PageResult = { total: number; totalSteps: number; page: number; size: number; rows: ChainRow[] };
   type RelatedFile = { type: string; name: string; via?: string; resolved?: boolean; logId?: string };
   type RelatedTable = { name: string; access: string; via?: string };
-  type RelatedInfo = { jobId: string; files: RelatedFile[]; tables: RelatedTable[]; source: string; collected?: number };
+  type ScriptSource = { logId: string; name: string; bizSeCd: string; servers: string };
+  type RelatedInfo = { jobId: string; scripts?: ScriptSource[]; files: RelatedFile[]; tables: RelatedTable[]; source: string; collected?: number };
   type RelatedState = { status: "loading" | "ok" | "error"; data?: RelatedInfo; message?: string };
   type SortKey = "chain" | "cnt" | "upd";
 
@@ -363,6 +364,17 @@
                             <div class="mb-2 break-all text-sm font-semibold">
                               ▸ {step.jobId} 연관 정보
                               <span class="text-xs font-normal text-gray-400">(스크립트를 다시 누르면 닫힘)</span>
+                              {#if info?.status === "ok" && info.data?.scripts?.length}
+                                {@const scripts = info.data.scripts}
+                                {#each scripts as script (script.logId)}
+                                  <button
+                                    type="button"
+                                    class="ml-2 rounded border border-sky-500 px-1.5 py-0.5 text-xs font-normal text-sky-300 hover:bg-sky-900"
+                                    title="{script.name} 소스 보기{scripts.length > 1 ? ` (${script.bizSeCd} / ${script.servers})` : ''}"
+                                    on:click={() => openFileContent({ type: "SH", name: script.name, logId: script.logId })}
+                                  >소스 보기{scripts.length > 1 ? ` (${script.bizSeCd} / ${script.servers})` : ""}</button>
+                                {/each}
+                              {/if}
                               {#if info?.status === "ok" && info.data?.source === "hardcoded"}
                                 <span class="ml-1 rounded bg-yellow-700/60 px-1.5 py-0.5 text-xs font-normal text-yellow-100" title="DB 조회가 아니라 서버에 하드코딩된 임시 값입니다. servers/model/tbatchChainRelated.js 를 교체하면 실제 값으로 바뀝니다.">임시 값</span>
                               {/if}
