@@ -18,10 +18,13 @@
   import ScenarioUploadManagement from "./lib/ScenarioUploadManagement.svelte";
   import PerformUploadManagement from "./lib/PerformUploadManagement.svelte";
   import CommonCodeManagement from "./lib/CommonCodeManagement.svelte";
+  import EnvCodeManagement from "./lib/EnvCodeManagement.svelte";
   import ParserRuleManagement from "./lib/ParserRuleManagement.svelte";
   import BatchJobManagement from "./lib/BatchJobManagement.svelte";
   import BatchChainList from "./lib/BatchChainList.svelte";
   import CommonCodeComponentExample from "./lib/CommonCodeComponentExample.svelte";
+  import ScriptExecution from "./lib/ScriptExecution.svelte";
+  import ExecScriptManagement from "./lib/ExecScriptManagement.svelte";
   import type { Component } from "svelte";
   import { isLogged, userid, t } from "./aqtstore";
   import { onMount } from "svelte";
@@ -103,7 +106,7 @@
                           >관리자</a
                         >
                         <div
-                          class="group-hover:block dropdown-menu absolute hidden h-auto"
+                          class="group-hover:block dropdown-menu absolute z-50 hidden h-auto"
                         >
                           <ul class="top-0 w-48 bg-gray-900 shadow px-6 py-1">
                             <li class="py-1">
@@ -166,6 +169,17 @@
                                 href="#"
                                 class="menu-item"
                                 on:click|preventDefault={(_) => {
+                                  cnm = EnvCodeManagement;
+                                  pageNm = "환경변수 코드 관리";
+                                  menuIdx = idx;
+                                }}>환경변수 코드 관리</a
+                              >
+                            </li>
+                            <li class="py-1">
+                              <a
+                                href="#"
+                                class="menu-item"
+                                on:click|preventDefault={(_) => {
                                   cnm = ParserRuleManagement;
                                   pageNm = "코드 분석룰 관리";
                                   menuIdx = idx;
@@ -183,6 +197,28 @@
                                 }}>공통 코드 연동 예제</a
                               >
                             </li>
+                            <li class="py-1">
+                              <a
+                                href="#"
+                                class="menu-item"
+                                on:click|preventDefault={(_) => {
+                                  cnm = ScriptExecution;
+                                  pageNm = "스크립트 실행";
+                                  menuIdx = idx;
+                                }}>스크립트 실행</a
+                              >
+                            </li>
+                            <li class="py-1">
+                              <a
+                                href="#"
+                                class="menu-item"
+                                on:click|preventDefault={(_) => {
+                                  cnm = ExecScriptManagement;
+                                  pageNm = "스크립트 실행 관리";
+                                  menuIdx = idx;
+                                }}>스크립트 실행 관리</a
+                              >
+                            </li>
                           </ul>
                         </div>
                       </div>
@@ -193,7 +229,7 @@
                             ? 'text-white bg-gray-900'
                             : 'text-gray-300 hover:bg-gray-700 hover:text-white'}"
                         >배치작업</a>
-                        <div class="group-hover:block dropdown-menu absolute hidden h-auto">
+                        <div class="group-hover:block dropdown-menu absolute z-50 hidden h-auto">
                           <ul class="top-0 w-48 bg-gray-900 shadow px-6 py-1">
                             <li class="py-1">
                               <a
@@ -243,7 +279,7 @@
                             menuIdx = idx;
                           }}
                         >소스분석</a>
-                        <div class="group-hover:block dropdown-menu absolute hidden h-auto">
+                        <div class="group-hover:block dropdown-menu absolute z-50 hidden h-auto">
                           <ul class="top-0 w-48 bg-gray-900 shadow px-6 py-1">
                             <li class="py-1">
                               <a

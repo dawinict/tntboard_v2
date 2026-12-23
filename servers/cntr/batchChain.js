@@ -9,7 +9,7 @@ import batchChainRelated from '../model/tbatchChainRelated.js';
 
 const router = Router();
 
-const PAGE_SIZES = [10, 30, 50, 1000];   // 화면의 "페이지당" 선택값과 같아야 함
+const PAGE_SIZES = [10, 30, 50, 100, 300, 500];   // 화면의 "페이지당" 선택값과 같아야 함
 const SORT_KEYS = ['chain', 'cnt', 'upd'];
 const MAX_PAGE = 100000;
 

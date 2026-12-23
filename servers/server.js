@@ -23,6 +23,8 @@ import transferHistory from './cntr/transferHistory.js';
 import parserRules from './cntr/parserRules.js';
 import batchJob from './cntr/batchJob.js';
 import batchChain from './cntr/batchChain.js';
+import envCode from './cntr/envCode.js';
+import execScript from './cntr/execScript.js';
 import { sqlRequestContext } from './db/sqlLogging.js';
 
 const app = express();
@@ -70,6 +72,8 @@ app.use('/trnshistory', transferHistory);
 app.use('/parserules', parserRules);
 app.use('/batchjobs', batchJob);
 app.use('/batchchain', batchChain);
+app.use('/envcode', envCode);
+app.use('/execscript', execScript);
 
 app.listen(port, '0.0.0.0', () => {
    console.log(`Server is up at port ${port}`);

@@ -14,11 +14,14 @@
 // - batch_chain_step 과 rsync_terastream_logs 는 정렬 규칙(collation)이 달라 직접 JOIN 하지 않고
 //   스크립트명을 파라미터로 넘깁니다.
 // - file_content(대용량)는 읽지 않습니다.
+// - 파일 참조가 "$$[환경변수]/..." 이면 DB 함수 fn_env_path(env_code 참조, working/14_fn_env_path.sql)로
+//   바꾼 실제 경로를 path 로 함께 돌려줍니다.
 // =============================================================
 import mondb from '../db/dbconn.js';
 
 /**
- * @typedef {{ type: string, name: string, via?: string, resolved?: boolean, logId?: string }} RelatedFile
+ * @typedef {{ type: string, name: string, via?: string, resolved?: boolean, logId?: string, path?: string }} RelatedFile
+ *          path: name 이 "$$[환경변수]/..." 일 때 env_code 로 바꾼 실제 경로
  *          logId: 수집된 파일이면 rsync_terastream_logs.id (화면에서 눌러 file_content 를 볼 때 사용)
  *          type: TS | C | SH | SQL | SQL_TEXT | IN | OUT | (그 외 ref_type 대문자)
  * @typedef {{ name: string, access: string, via?: string }} RelatedTable   access: 수집 데이터에 없어서 ''
@@ -85,16 +88,18 @@ const RELATED_SQL = `
     -- level 0 행은 ref_type 자리에 업무구분, ref_target 자리에 서버쌍을 담아 돌려줌
     SELECT 0 AS lvl, CAST(id AS CHAR) AS dep_key, biz_se_cd AS ref_type,
            CONCAT(IFNULL(src_server, ''), ' → ', IFNULL(tgt_server, '')) AS ref_target, file_name,
-           CAST(id AS CHAR) AS log_id
+           CAST(id AS CHAR) AS log_id, NULL AS ref_path
       FROM sh
     UNION ALL
-    SELECT 1, CAST(dep_id AS CHAR), ref_type, ref_target, NULL, NULL
+    SELECT 1, CAST(dep_id AS CHAR), ref_type, ref_target, NULL, NULL,
+           CASE WHEN ref_type <> 'table' THEN fn_env_path(ref_target) END
       FROM lvl1
     UNION ALL
-    SELECT 2, CAST(dep_id AS CHAR), NULL, NULL, file_name, CAST(log_id AS CHAR)
+    SELECT 2, CAST(dep_id AS CHAR), NULL, NULL, file_name, CAST(log_id AS CHAR), NULL
       FROM prog
     UNION ALL
-    SELECT 3, CAST(P.dep_id AS CHAR), D.ref_type, D.ref_target, P.file_name, NULL
+    SELECT 3, CAST(P.dep_id AS CHAR), D.ref_type, D.ref_target, P.file_name, NULL,
+           CASE WHEN D.ref_type <> 'table' THEN fn_env_path(D.ref_target) END
       FROM prog P
       JOIN rsync_terastream_deps D ON D.log_id = P.log_id
 `;
@@ -112,7 +117,7 @@ function toRelatedInfo(jobId, rows) {
         seenFile.add(key);
         files.push(file);
     };
-    const addRef = (refType, refTarget, via) => {
+    const addRef = (refType, refTarget, via, path) => {
         if (!refTarget) return;
         if (refType === 'table') {
             const key = `${refTarget}|${via ?? ''}`;
@@ -121,7 +126,7 @@ function toRelatedInfo(jobId, rows) {
             tables.push({ name: refTarget, access: '', ...(via ? { via } : {}) });
             return;
         }
-        addFile({ type: fileType(refType), name: refTarget, ...(via ? { via } : {}) });
+        addFile({ type: fileType(refType), name: refTarget, ...(via ? { via } : {}), ...(path ? { path } : {}) });
     };
 
     // 스크립트 본인 (같은 이름이 여러 업무구분·서버쌍에 수집돼 있으면 여러 개)
@@ -147,12 +152,12 @@ function toRelatedInfo(jobId, rows) {
                 addFile({ type: fileType(r.ref_type), name: r.ref_target, resolved: false });
             }
         } else {
-            addRef(r.ref_type, r.ref_target);
+            addRef(r.ref_type, r.ref_target, undefined, r.ref_path);
         }
     }
     // 2단계: 호출한 파일의 참조 (via = 그 파일명)
     for (const r of rows) {
-        if (r.lvl === 3) addRef(r.ref_type, r.ref_target, r.file_name);
+        if (r.lvl === 3) addRef(r.ref_type, r.ref_target, r.file_name, r.ref_path);
     }
 
     return { jobId, scripts, files, tables, source: 'db', collected };

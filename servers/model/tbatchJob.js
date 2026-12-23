@@ -101,7 +101,8 @@ function normalizeDetail(input) {
     };
 }
 
-function parseCsv(csvText) {
+// CSV 텍스트 → 행 배열 (따옴표·"" 이스케이프·CRLF 지원, 빈 행 제외). texecScript.js 에서도 사용
+export function parseCsv(csvText) {
     const rows = [];
     let row = [];
     let field = '';

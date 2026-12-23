@@ -6,14 +6,14 @@
   type Step = { stepSeq: number; jobId: string; useYn: string; updDt: string };
   type ChainRow = { chainId: string; stepCnt: number; updDt: string; steps: Step[] };
   type PageResult = { total: number; totalSteps: number; page: number; size: number; rows: ChainRow[] };
-  type RelatedFile = { type: string; name: string; via?: string; resolved?: boolean; logId?: string };
+  type RelatedFile = { type: string; name: string; via?: string; resolved?: boolean; logId?: string; path?: string };
   type RelatedTable = { name: string; access: string; via?: string };
   type ScriptSource = { logId: string; name: string; bizSeCd: string; servers: string };
   type RelatedInfo = { jobId: string; scripts?: ScriptSource[]; files: RelatedFile[]; tables: RelatedTable[]; source: string; collected?: number };
   type RelatedState = { status: "loading" | "ok" | "error"; data?: RelatedInfo; message?: string };
   type SortKey = "chain" | "cnt" | "upd";
 
-  const PAGE_SIZES = [10, 30, 50, 1000];
+  const PAGE_SIZES = [10, 30, 50, 100, 300, 500]; // 서버(servers/cntr/batchChain.js)의 PAGE_SIZES 와 같아야 함
   const FILE_TYPE_CLASS: Record<string, string> = {
     SQL: "bg-cyan-700",
     SQL_TEXT: "bg-cyan-900",
@@ -75,11 +75,20 @@
   $: lastNo = result ? firstNo + result.rows.length - 1 : 0;
   $: pageItems = buildPageItems(page, totalPages);
 
+  // 서버 요청이 하나라도 진행 중이면 로딩창을 띄움 (목록 조회·연관정보 조회 공통)
+  let pending = 0;
+  $: busy = pending > 0;
+
   async function getJson<T>(url: string): Promise<T> {
-    const response = await fetch(url);
-    const body = await response.json().catch(() => null);
-    if (!response.ok) throw new Error(body?.message ?? "요청에 실패했습니다.");
-    return body as T;
+    pending += 1;
+    try {
+      const response = await fetch(url);
+      const body = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(body?.message ?? "요청에 실패했습니다.");
+      return body as T;
+    } finally {
+      pending -= 1;
+    }
   }
 
   async function load() {
@@ -223,6 +232,16 @@
   - 화면 높이 고정: 제목/조회조건은 작게, 표 영역이 남는 높이를 모두 차지하고 그 안에서만 스크롤
   - 상단 메뉴(nav) 높이가 h-16(4rem)+테두리라서 4.25rem 을 뺌. 메뉴 높이가 바뀌면 이 값만 조정
 -->
+{#if busy}
+  <!-- 로딩창: 서버 요청 중에는 화면 전체를 덮어 중복 클릭을 막음 -->
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50" role="status" aria-live="polite">
+    <div class="flex items-center gap-3 rounded-lg border border-gray-600 bg-gray-800 px-6 py-4 text-sm text-gray-100 shadow-xl">
+      <span class="h-5 w-5 animate-spin rounded-full border-2 border-gray-500 border-t-sky-400"></span>
+      조회 중입니다...
+    </div>
+  </div>
+{/if}
+
 <section class="mx-auto flex h-[calc(100dvh-4.25rem)] w-[96%] flex-col gap-2 py-2 text-gray-100">
   <!-- 제목 + 건수 -->
   <header class="flex flex-none items-center justify-between gap-3">
@@ -270,7 +289,7 @@
         {/each}
       </select>
     </label>
-    <button class="btn-primary h-8 !py-0 text-sm" on:click={search} disabled={loading}>{loading ? "조회 중..." : "조회"}</button>
+    <button class="btn-primary ml-auto h-8 !py-0 text-sm" on:click={search} disabled={loading}>{loading ? "조회 중..." : "조회"}</button>
   </div>
 
   {#if errorMessage}
@@ -410,6 +429,7 @@
                                             {:else}
                                               {file.name}
                                             {/if}
+                                            {#if file.path}<span class="ml-2 text-emerald-300" title="env_code 로 바꾼 실제 경로">→ {file.path}</span>{/if}
                                             {#if file.resolved === false}<span class="ml-1 text-yellow-300" title="호출 대상 파일이 rsync_terastream_logs 에 수집되어 있지 않습니다.">(파일 미수집)</span>{/if}
                                             {#if file.via}<span class="ml-1 text-gray-400">← {file.via}</span>{/if}
                                           </span>
