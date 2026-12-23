@@ -604,6 +604,40 @@ const tdependencyTrace = {
         return rows;
     },
 
+    findFilesByName: async ({ fileName = '', bizSeCd = '', deptSeCd = '' }) => {
+        const codeFilter = businessCodeFilter('L.biz_se_cd', bizSeCd, deptSeCd);
+        const fileNameFilter = fileName
+            ? "AND LOWER(L.file_name) LIKE CONCAT('%', LOWER(?), '%')"
+            : '';
+        const params = fileName ? [fileName, ...codeFilter.params] : codeFilter.params;
+        const rows = await mondb.query(`
+            SELECT
+                L.id AS log_id,
+                L.biz_se_cd AS biz_se_cd,
+                DEPT_CODE.code_nm AS dept_se_nm,
+                L.file_name AS file_name,
+                L.file_path AS file_path,
+                L.file_ext AS file_ext,
+                L.line_count AS line_count,
+                L.file_size AS file_size,
+                L.synced_at AS synced_at
+            FROM rsync_terastream_logs L
+            LEFT JOIN com_code BIZ_CODE
+              ON BIZ_CODE.parent_cd = 'bizDiv'
+             AND BIZ_CODE.code_id = L.biz_se_cd COLLATE utf8mb4_general_ci
+             AND BIZ_CODE.del_yn = 'N'
+            LEFT JOIN com_code DEPT_CODE
+              ON DEPT_CODE.parent_cd = 'divCd'
+             AND DEPT_CODE.code_id = BIZ_CODE.option_value1
+             AND DEPT_CODE.del_yn = 'N'
+            WHERE 1 = 1
+              ${fileNameFilter}
+              ${codeFilter.sql}
+            ORDER BY L.file_name, L.file_path, L.id
+        `, params);
+        return rows;
+    },
+
     findContentMatches: async ({ fileName, bizSeCd = '', deptSeCd = '', keyword, srcServer, tgtServer }) => {
         const codeFilter = businessCodeFilter('L.biz_se_cd', bizSeCd, deptSeCd);
         const rows = await mondb.query(`

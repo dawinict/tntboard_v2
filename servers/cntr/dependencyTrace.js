@@ -251,6 +251,37 @@ router.get('/bottom-up', async (req, res) => {
     }
 });
 
+router.get('/file-search', async (req, res) => {
+    const { fileName, bizSeCd, deptSeCd } = req.query;
+    if (
+        (fileName !== undefined && typeof fileName !== 'string') ||
+        (bizSeCd !== undefined && typeof bizSeCd !== 'string') ||
+        (deptSeCd !== undefined && typeof deptSeCd !== 'string') ||
+        (typeof fileName === 'string' && fileName.trim().length > 255) ||
+        (typeof bizSeCd === 'string' && bizSeCd.trim().length > 50) ||
+        (typeof deptSeCd === 'string' && deptSeCd.trim().length > 50)
+    ) {
+        return res.status(400).json({ message: '파일명, 부서명 또는 업무코드 검색 조건을 확인해 주세요.' });
+    }
+
+    const filters = {
+        fileName: typeof fileName === 'string' ? fileName.trim() : '',
+        bizSeCd: typeof bizSeCd === 'string' ? bizSeCd.trim() : '',
+        deptSeCd: typeof deptSeCd === 'string' ? deptSeCd.trim() : ''
+    };
+    if (!filters.fileName && !filters.bizSeCd && !filters.deptSeCd) {
+        return res.status(400).json({ message: '파일명, 부서명 또는 업무코드 중 하나를 입력하거나 선택해 주세요.' });
+    }
+
+    try {
+        const rows = await tdependencyTrace.findFilesByName(filters);
+        res.json(rows);
+    } catch (err) {
+        console.error('파일명 검색 오류:', err);
+        res.status(500).json({ message: '파일명 검색에 실패했습니다.' });
+    }
+});
+
 router.get('/content-search', async (req, res) => {
     const { fileName, keyword, srcServer, tgtServer, bizSeCd, deptSeCd } = req.query;
     if (typeof deptSeCd !== 'string' || !deptSeCd.trim()) {
