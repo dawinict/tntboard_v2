@@ -10,7 +10,7 @@
   export let initialSearch: { deptSeCd: string; bizSeCd: string; jobId: string } | null = null;
   const dispatch = createEventDispatcher<{ initialSearchConsumed: void }>();
 
-  type Direction = "top-down" | "bottom-up" | "content-search";
+  type Direction = "top-down" | "bottom-up" | "content-search" | "file-search";
   type ServerPair = { srcServer: string; tgtServer: string };
   type BusinessCode = { code_id: string; code_nm: string };
   type ReferenceType = { refType: string };
@@ -72,6 +72,17 @@
     synced_at: string | null;
     content_preview: string | null;
   };
+  type FileSearchRow = {
+    log_id: number | string;
+    biz_se_cd: string;
+    dept_se_nm: string | null;
+    file_name: string;
+    file_path: string;
+    file_ext: string;
+    line_count: number | null;
+    file_size: number | string | null;
+    synced_at: string | null;
+  };
   let direction: Direction = "top-down";
   let businessCodes: BusinessCode[] = [];
   let selectedBusinessCode = "";
@@ -84,6 +95,7 @@
   let targetName = "";
   let contentFileName = "";
   let contentKeyword = "";
+  let fileNameSearch = "";
   let topDownRows: TopDownRow[] = [];
   let topDownPageStarts = ["0"];
   let topDownPageIndex = 0;
@@ -96,6 +108,8 @@
   let bottomUpRows: BottomUpRow[] = [];
   let contentRows: ContentMatchRow[] = [];
   let selectedContentLogIds: string[] = [];
+  let fileSearchRows: FileSearchRow[] = [];
+  let selectedFileSearchLogIds: string[] = [];
   let showTransferStatus = false;
   let showFileContent = false;
   let showFileContentBottomUpRow = false;
@@ -137,8 +151,16 @@
   $: someContentRowsSelected = contentRows.some((row) =>
     selectedContentLogIds.includes(String(row.log_id))
   ) && !allContentRowsSelected;
+  $: allFileSearchRowsSelected = fileSearchRows.length > 0 &&
+    fileSearchRows.every((row) => selectedFileSearchLogIds.includes(String(row.log_id)));
+  $: someFileSearchRowsSelected = fileSearchRows.some((row) =>
+    selectedFileSearchLogIds.includes(String(row.log_id))
+  ) && !allFileSearchRowsSelected;
 
   function changeDirection(nextDirection: Direction) {
+    if (direction === "file-search" && nextDirection !== "file-search") {
+      fileNameSearch = "";
+    }
     direction = nextDirection;
     selectedDepartmentCode = "";
     selectedBusinessCode = "";
@@ -155,8 +177,23 @@
     bottomUpRows = [];
     contentRows = [];
     selectedContentLogIds = [];
+    fileSearchRows = [];
+    selectedFileSearchLogIds = [];
     expandedNodeIds = new Set();
     selectedRootIds = [];
+  }
+
+  function toggleFileSearchRowSelection(logId: number | string, checked: boolean) {
+    const key = String(logId);
+    selectedFileSearchLogIds = checked
+      ? [...new Set([...selectedFileSearchLogIds, key])]
+      : selectedFileSearchLogIds.filter((selectedId) => selectedId !== key);
+  }
+
+  function toggleAllFileSearchRows(checked: boolean) {
+    selectedFileSearchLogIds = checked
+      ? fileSearchRows.map((row) => String(row.log_id))
+      : [];
   }
 
   async function loadServerPairs() {
@@ -236,6 +273,13 @@
   selectedFileExt = ext;
   showFileContentBottomUpRow = true;
 }
+
+  function showFileSearchContent(row: FileSearchRow) {
+    selectedFileLogId = row.log_id;
+    selectedFileName = row.file_name;
+    selectedFileExt = row.file_ext;
+    showFileContentBottomUpRow = true;
+  }
 
   function businessCodeName(codeId: string) {
     return businessCodes.find((code) => code.code_id === codeId)?.code_nm ?? codeId;
@@ -349,7 +393,7 @@
       ["부서명", "업무코드", "파일명", "확장자", "파일 경로", "AS-IS 서버", "TO-BE 서버", "라인 수", "파일 크기(bytes)", "동기화 시각", "검색어 주변 내용"],
       ...rows.map((row) => [
         row.dept_se_nm ?? "-",
-        row.biz_se_nm ?? row.biz_se_cd,
+        row.biz_se_cd,
         row.file_name,
         row.file_ext,
         row.file_path,
@@ -379,6 +423,39 @@
     XLSX.utils.book_append_sheet(workbook, worksheet, "파일 내용 검색");
     const keywordLabel = contentKeyword.trim().replace(/[<>:"/\\|?*]/g, "_");
     XLSX.writeFile(workbook, `파일내용검색_${keywordLabel}_${rows.length}개파일.xlsx`);
+  }
+
+  function downloadFileSearchExcel() {
+    const selectedIds = new Set(selectedFileSearchLogIds);
+    const rows = fileSearchRows.filter((row) => selectedIds.has(String(row.log_id)));
+    if (!rows.length) return;
+
+    const data = [
+      ["부서명", "업무코드", "파일명", "확장자", "라인 수", "파일 크기(bytes)", "동기화 시각"],
+      ...rows.map((row) => [
+        row.dept_se_nm ?? "-",
+        row.biz_se_cd,
+        row.file_name,
+        row.file_ext,
+        row.line_count ?? "",
+        row.file_size == null ? "" : Number(row.file_size),
+        row.synced_at ?? ""
+      ])
+    ];
+    const worksheet = XLSX.utils.aoa_to_sheet(data);
+    worksheet["!cols"] = [
+      { wch: 24 },
+      { wch: 20 },
+      { wch: 32 },
+      { wch: 12 },
+      { wch: 12 },
+      { wch: 18 },
+      { wch: 22 }
+    ];
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "파일 검색");
+    const fileNameLabel = fileNameSearch.trim().replace(/[<>:"/\\|?*]/g, "_") || "전체";
+    XLSX.writeFile(workbook, `파일검색_${fileNameLabel}_${rows.length}개파일.xlsx`);
   }
 
   function toggleContentRowSelection(logId: number | string, checked: boolean) {
@@ -462,7 +539,45 @@
     }
   }
 
+  async function searchFileNames() {
+    const trimmedFileName = fileNameSearch.trim();
+    if (!trimmedFileName && !selectedDepartmentCode && !selectedBusinessCode) {
+      fileSearchRows = [];
+      selectedFileSearchLogIds = [];
+      hasSearched = false;
+      errorMessage = "파일명, 부서명 또는 업무코드 중 하나를 입력하거나 선택해 주세요.";
+      return;
+    }
+
+    const params = new URLSearchParams();
+    if (trimmedFileName) params.set("fileName", trimmedFileName);
+    if (selectedBusinessCode) params.set("bizSeCd", selectedBusinessCode);
+    if (selectedDepartmentCode) params.set("deptSeCd", selectedDepartmentCode);
+
+    loading = true;
+    hasSearched = true;
+    errorMessage = "";
+    fileSearchRows = [];
+    selectedFileSearchLogIds = [];
+    try {
+      const response = await fetch(`${$rooturl}/dependencytrace/file-search?${params.toString()}`);
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.message || response.statusText);
+      if (!Array.isArray(body)) throw new Error("파일 검색 응답 형식이 올바르지 않습니다.");
+      fileSearchRows = body as FileSearchRow[];
+    } catch (error) {
+      errorMessage = error instanceof Error ? error.message : "파일명 검색에 실패했습니다.";
+    } finally {
+      loading = false;
+    }
+  }
+
   async function search() {
+    if (direction === "file-search") {
+      await searchFileNames();
+      return;
+    }
+
     if (!selectedDepartmentCode) {
       topDownRows = [];
       bottomUpRows = [];
@@ -593,7 +708,7 @@
   <section class="rounded-lg bg-gray-700 p-4">
     <h1 class="mb-4 rounded bg-lime-600 px-3 py-2 text-lg font-semibold">소스 분석</h1>
 
-    <div class="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="종속성 조회 방향">
+    <div class="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="소스분석 기능">
       <button
         type="button"
         role="tab"
@@ -608,13 +723,20 @@
         class="rounded px-4 py-2 {direction === 'bottom-up' ? 'bg-sky-600 text-white' : 'bg-gray-600 text-gray-200 hover:bg-gray-500'}"
         on:click={() => changeDirection("bottom-up")}
       >상향식 조회 (DB/SQL → 프로그램(.ts/.cp/.sqc) → .sh)</button>
-      <button
+      <!-- <button
         type="button"
         role="tab"
         aria-selected={direction === "content-search"}
         class="rounded px-4 py-2 {direction === 'content-search' ? 'bg-sky-600 text-white' : 'bg-gray-600 text-gray-200 hover:bg-gray-500'}"
         on:click={() => changeDirection("content-search")}
-      >소스 상세분석</button>
+      >소스 상세분석</button> -->
+      <button
+        type="button"
+        role="tab"
+        aria-selected={direction === "file-search"}
+        class="rounded px-4 py-2 {direction === 'file-search' ? 'bg-sky-600 text-white' : 'bg-gray-600 text-gray-200 hover:bg-gray-500'}"
+        on:click={() => changeDirection("file-search")}
+      >파일 검색</button>
     </div>
 
     <form
@@ -655,41 +777,48 @@
       {:else if direction === "content-search"}
         <label class="flex min-w-56 flex-1 flex-col gap-1 text-sm">
           <span>파일명 (선택, 부분 검색)</span>
-          <input class="rounded border border-gray-500 bg-gray-700 px-3 py-2 text-white" bind:value={contentFileName} placeholder="예: batch 또는 .sql" />
+          <input class="rounded border border-gray-500 bg-gray-700 px-3 py-2 text-white" bind:value={contentFileName}  />
         </label>
         <label class="flex min-w-56 flex-1 flex-col gap-1 text-sm">
           <span>파일 내용 키워드</span>
           <input class="rounded border border-gray-500 bg-gray-700 px-3 py-2 text-white" bind:value={contentKeyword} placeholder="찾을 문자열 입력" />
         </label>
+      {:else if direction === "file-search"}
+        <label class="flex min-w-56 flex-1 flex-col gap-1 text-sm">
+          <span>파일명 (선택, 부분 검색)</span>
+          <input class="rounded border border-gray-500 bg-gray-700 px-3 py-2 text-white" bind:value={fileNameSearch}  />
+        </label>
       {/if}
-      <label class="flex min-w-64 flex-1 flex-col gap-1 text-sm">
-        <span>AS-IS → TO-BE 서버 조합</span>
-        <select
-          class="rounded border border-gray-500 bg-gray-700 px-3 py-2 text-white disabled:cursor-wait disabled:opacity-60"
-          bind:value={selectedServerPair}
-          disabled={loadingServerPairs || !serverPairs.length}
-          required={direction !== "top-down"}
-        >
-          {#if loadingServerPairs}
-            <option value="">서버 조합 조회 중...</option>
-          {:else if !serverPairs.length}
-            <option value="">서버 조합 없음</option>
-          {:else}
-            {#if direction === "top-down"}
-              <option value="">전체 서버 조합</option>
+      {#if direction !== "file-search"}
+        <label class="flex min-w-64 flex-1 flex-col gap-1 text-sm">
+          <span>AS-IS → TO-BE 서버 조합</span>
+          <select
+            class="rounded border border-gray-500 bg-gray-700 px-3 py-2 text-white disabled:cursor-wait disabled:opacity-60"
+            bind:value={selectedServerPair}
+            disabled={loadingServerPairs || !serverPairs.length}
+            required={direction !== "top-down"}
+          >
+            {#if loadingServerPairs}
+              <option value="">서버 조합 조회 중...</option>
+            {:else if !serverPairs.length}
+              <option value="">서버 조합 없음</option>
+            {:else}
+              {#if direction === "top-down"}
+                <option value="">전체 서버 조합</option>
+              {/if}
+              {#each serverPairs as pair}
+                <option value={`${pair.srcServer}\u0000${pair.tgtServer}`}>
+                  {pair.srcServer} → {pair.tgtServer}
+                </option>
+              {/each}
             {/if}
-            {#each serverPairs as pair}
-              <option value={`${pair.srcServer}\u0000${pair.tgtServer}`}>
-                {pair.srcServer} → {pair.tgtServer}
-              </option>
-            {/each}
-          {/if}
-        </select>
-      </label>
+          </select>
+        </label>
+      {/if}
       <button
         type="submit"
         class="rounded bg-lime-600 px-5 py-2 font-semibold text-white hover:bg-lime-500 disabled:cursor-wait disabled:opacity-60"
-        disabled={loading || loadingServerPairs || !serverPairs.length}
+        disabled={loading || (direction !== "file-search" && (loadingServerPairs || !serverPairs.length))}
       >{loading ? "조회 중..." : "조회"}</button>
     </form>
 
@@ -875,7 +1004,7 @@
               {#each bottomUpRows as row}
                 <tr class="hover:bg-gray-700">
                   <td class="border border-gray-600 p-2">{row.dept_se_nm ?? "-"}</td>
-                  <td class="border border-gray-600 p-2">{row.biz_se_nm ?? row.biz_se_cd}</td>
+                  <td class="border border-gray-600 p-2">{row.biz_se_cd}</td>
                   <td class="border border-gray-600 p-2">{row.db_table}</td>
                  <!-- <td class="border border-gray-600 p-2">{row.sql_file ?? "-"}</td> --> 
                  <!-- <td class="border border-gray-600 p-2">{row.program_file ?? "-"} -->
@@ -901,7 +1030,7 @@
             {/if}
           </tbody>
         </table>
-      {:else}
+      {:else if direction === "content-search"}
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-600 px-3 py-2">
           <p class="text-sm text-yellow-100">
             소스 상세분석 검색 결과 {contentRows.length}건
@@ -955,7 +1084,7 @@
                     />
                   </td>
                   <td class="border border-gray-600 p-2">{row.dept_se_nm ?? "-"}</td>
-                  <td class="border border-gray-600 p-2">{row.biz_se_nm ?? row.biz_se_cd}</td>
+                  <td class="border border-gray-600 p-2">{row.biz_se_cd}</td>
                   <td class="border border-gray-600 p-2">{row.file_name}</td>
                   <td class="border border-gray-600 p-2 text-center">{row.file_ext}</td>
                   <td class="border border-gray-600 p-2">{row.file_path}</td>
@@ -967,6 +1096,83 @@
               {/each}
             {:else}
               <tr><td class="p-6 text-center text-gray-300" colspan="10">{hasSearched ? "검색 결과가 없습니다." : "키워드를 입력하고 조회해 주세요."}</td></tr>
+            {/if}
+          </tbody>
+        </table>
+      {:else}
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-600 px-3 py-2">
+          <p class="text-sm text-yellow-100">
+            파일 검색 결과 {fileSearchRows.length}건
+            {selectedFileSearchLogIds.length ? ` · ${selectedFileSearchLogIds.length}개 선택` : ""}
+          </p>
+          <button
+            type="button"
+            class="rounded bg-gray-500 px-4 py-2 text-yellow-100 hover:bg-sky-500 disabled:cursor-not-allowed disabled:opacity-50"
+            on:click={downloadFileSearchExcel}
+            disabled={!selectedFileSearchLogIds.length || loading}
+          >엑셀 다운로드{selectedFileSearchLogIds.length ? ` (${selectedFileSearchLogIds.length}개 파일)` : ""}</button>
+        </div>
+        <SourceFileContentModal
+          bind:open={showFileContentBottomUpRow}
+          logId={selectedFileLogId}
+          fileName={selectedFileName}
+          fileExt={selectedFileExt}
+        />
+        <table class="w-full min-w-[950px] border-collapse text-sm">
+          <thead class="bg-zinc-600">
+            <tr>
+              <th class="border border-gray-600 p-2">
+                <input
+                  type="checkbox"
+                  class="accent-sky-400"
+                  aria-label="검색된 파일 전체 선택"
+                  checked={allFileSearchRowsSelected}
+                  indeterminate={someFileSearchRowsSelected}
+                  disabled={!fileSearchRows.length || loading}
+                  on:change={(event) => toggleAllFileSearchRows(event.currentTarget.checked)}
+                />
+              </th>
+              <th class="border border-gray-600 p-2">부서명</th>
+              <th class="border border-gray-600 p-2">업무코드</th>
+              <th class="border border-gray-600 p-2">파일명</th>
+              <th class="border border-gray-600 p-2">확장자</th>
+              <th class="border border-gray-600 p-2">라인 수</th>
+              <th class="border border-gray-600 p-2">파일 크기</th>
+              <th class="border border-gray-600 p-2">동기화 시각</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#if loading}
+              <tr><td class="p-6 text-center text-gray-300" colspan="8">파일 목록을 조회하고 있습니다...</td></tr>
+            {:else if fileSearchRows.length}
+              {#each fileSearchRows as row (`${row.log_id}`)}
+                <tr class="hover:bg-gray-700">
+                  <td class="border border-gray-600 p-2 text-center">
+                    <input
+                      type="checkbox"
+                      class="accent-sky-400"
+                      aria-label="{row.file_name} 선택"
+                      checked={selectedFileSearchLogIds.includes(String(row.log_id))}
+                      on:change={(event) => toggleFileSearchRowSelection(row.log_id, event.currentTarget.checked)}
+                    />
+                  </td>
+                  <td class="border border-gray-600 p-2">{row.dept_se_nm ?? "-"}</td>
+                  <td class="border border-gray-600 p-2">{row.biz_se_nm ?? row.biz_se_cd}</td>
+                  <td class="border border-gray-600 p-2">
+                    <button
+                      type="button"
+                      class="text-left text-sky-300 underline decoration-dotted underline-offset-2 hover:text-sky-100"
+                      on:click={() => showFileSearchContent(row)}
+                    >{row.file_name}</button>
+                  </td>
+                  <td class="border border-gray-600 p-2 text-center">{row.file_ext}</td>
+                  <td class="border border-gray-600 p-2 text-right">{row.line_count ?? "-"}</td>
+                  <td class="border border-gray-600 p-2 text-right">{row.file_size == null ? "-" : Number(row.file_size).toLocaleString()}</td>
+                  <td class="border border-gray-600 p-2">{row.synced_at ?? "-"}</td>
+                </tr>
+              {/each}
+            {:else}
+              <tr><td class="p-6 text-center text-gray-300" colspan="8">{hasSearched ? "검색 결과가 없습니다." : "파일명, 부서명 또는 업무코드를 입력하거나 선택해 주세요."}</td></tr>
             {/if}
           </tbody>
         </table>

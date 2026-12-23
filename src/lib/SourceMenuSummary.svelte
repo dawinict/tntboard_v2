@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { rooturl } from "../aqtstore";
+  import * as XLSX from "xlsx-js-style";
 
   type SummaryRow = {
     biz_se_cd: string;
@@ -17,7 +18,17 @@
   let rows: SummaryRow[] = [];
   let loading = false;
   let errorMessage = "";
-
+  $: totals = rows.reduce(
+    (sum, row) => ({
+      sh_count: sum.sh_count + Number(row.sh_count),
+      ts_count: sum.ts_count + Number(row.ts_count),
+      cp_count: sum.cp_count + Number(row.cp_count),
+      sqc_count: sum.sqc_count + Number(row.sqc_count),
+      jas_count: sum.jas_count + Number(row.jas_count),
+      file_count: sum.file_count + Number(row.file_count),
+    }),
+    { sh_count: 0, ts_count: 0, cp_count: 0, sqc_count: 0, jas_count: 0, file_count: 0 },
+  );
   onMount(() => {
     void loadSummary();
   });
@@ -41,14 +52,42 @@
       loading = false;
     }
   }
+
+  function downloadExcel() {
+    const data = [
+      ["업무코드", "업무명", "부서명", ".sh", ".ts", ".cp", ".sqc", "JAS", "File"],
+      ...rows.map((row) => [
+        row.biz_se_cd,
+        row.biz_se_nm ?? "",
+        row.dept_se_nm ?? "",
+        Number(row.sh_count),
+        Number(row.ts_count),
+        Number(row.cp_count),
+        Number(row.sqc_count),
+        Number(row.jas_count),
+        Number(row.file_count),
+      ]),
+      ["합계", "", "", totals.sh_count, totals.ts_count, totals.cp_count,
+        totals.sqc_count, totals.jas_count, totals.file_count],
+    ];
+    const worksheet = XLSX.utils.aoa_to_sheet(data);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "소스 통계");
+    XLSX.writeFile(workbook, "소스 통계.xlsx");
+  }
 </script>
 
 <div class="mx-auto w-10/12 p-3 text-white">
   <section class="rounded-lg bg-gray-700 p-4">
-    <h1 class="mb-4 rounded bg-lime-600 px-3 py-2 text-lg font-semibold">소스분석 · 메뉴 요약</h1>
-    <p class="mb-4 text-sm text-gray-200">
-      페이지 진입 시 업무코드별 파일·배치 건수를 자동 집계합니다. File은 IN/OUT 참조 파일의 중복을 제외한 수입니다.
-    </p>
+    <div class="mb-4 flex items-center justify-between gap-3">
+      <h1 class="rounded bg-lime-600 px-3 py-2 text-lg font-semibold">소스 통계</h1>
+      <button
+        type="button"
+        class="rounded bg-green-700 px-4 py-2 text-sm font-semibold text-white hover:bg-green-600 disabled:cursor-not-allowed disabled:opacity-50"
+        disabled={loading || rows.length === 0}
+        on:click={downloadExcel}
+      >엑셀 다운로드</button>
+    </div>
 
     {#if errorMessage}
       <p class="mb-4 rounded border border-red-500 bg-red-950/40 p-3 text-red-200" role="alert">
@@ -86,6 +125,15 @@
                 <td class="p-3 text-right">{Number(row.file_count).toLocaleString()}</td>
               </tr>
             {/each}
+            <tr class="border-t-2 border-gray-500 bg-gray-800 font-semibold">
+              <th scope="row" class="p-3">합계</th>
+              <td class="p-3 text-right">{totals.sh_count.toLocaleString()}</td>
+              <td class="p-3 text-right">{totals.ts_count.toLocaleString()}</td>
+              <td class="p-3 text-right">{totals.cp_count.toLocaleString()}</td>
+              <td class="p-3 text-right">{totals.sqc_count.toLocaleString()}</td>
+              <td class="p-3 text-right">{totals.jas_count.toLocaleString()}</td>
+              <td class="p-3 text-right">{totals.file_count.toLocaleString()}</td>
+            </tr>
           </tbody>
         </table>
       </div>

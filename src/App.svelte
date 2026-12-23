@@ -41,7 +41,7 @@
     { pageNm: "성능", cnm: PerformComposit },
     { pageNm: "데이터", cnm: LoadDataVerifyResult },
     { pageNm: "이관 이력", cnm: TransferHistory },
-    { pageNm: "소스분석", cnm: DependencyTrace },
+    { pageNm: "분석", cnm: DependencyTrace },
     { pageNm: "데이터검증", cnm: DataVerification },
     { pageNm: "배치작업", cnm: BatchJobManagement },
     { pageNm: "이행", cnm: TransformBoard },
@@ -266,19 +266,14 @@
                           </ul>
                         </div>
                       </div>
-                    {:else if item.pageNm === "소스분석"}
+                    {:else if item.pageNm === "분석"}
                       <div class="group relative dropdown px-4 rounded-md px-3 py-2 text-sm font-medium text-gray-300">
-                        <a
-                          href="#"
+                        <button
+                          type="button"
                           class="rounded-md px-3 py-2 text-sm font-medium {idx === menuIdx
                             ? 'text-white bg-gray-900'
                             : 'text-gray-300 hover:bg-gray-700 hover:text-white'}"
-                          on:click|preventDefault={() => {
-                            cnm = DependencyTrace;
-                            pageNm = item.pageNm;
-                            menuIdx = idx;
-                          }}
-                        >소스분석</a>
+                        >분석</button>
                         <div class="group-hover:block dropdown-menu absolute z-50 hidden h-auto">
                           <ul class="top-0 w-48 bg-gray-900 shadow px-6 py-1">
                             <li class="py-1">
@@ -286,10 +281,20 @@
                                 href="#"
                                 class="menu-item"
                                 on:click|preventDefault={() => {
-                                  cnm = SourceMenuSummary;
-                                  pageNm = "메뉴 요약";
+                                  cnm = DependencyTrace;
+                                  pageNm = "소스분석";
                                   menuIdx = idx;
-                                }}>메뉴 요약</a>
+                                }}>소스분석</a>
+                            </li>
+                            <li class="py-1">
+                              <a
+                                href="#"
+                                class="menu-item"
+                                on:click|preventDefault={() => {
+                                  cnm = SourceMenuSummary;
+                                  pageNm = "소스 통계";
+                                  menuIdx = idx;
+                                }}>소스 통계</a>
                             </li>
                           </ul>
                         </div>
