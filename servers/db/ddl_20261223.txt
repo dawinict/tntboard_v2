@@ -1,0 +1,90 @@
+-- 2026-12-23 신규 생성 테이블 DDL (mondb)
+-- 실행 순서: FK 참조 관계에 맞춰 부모 테이블 먼저 생성
+--   env_code           : 환경변수 코드
+--   exec_script_info   : 실행명령어
+--   exec_script_params : 명령어 파라메터 (FK -> exec_script_info)
+--   exec_params_value  : 실행파라메터정보
+--   exec_run_hist      : 스크립트 실행 이력
+
+-- env_code
+CREATE TABLE IF NOT EXISTS `env_code` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `biz_se_cd` varchar(50) DEFAULT NULL COMMENT '업무구분코드',
+  `code` varchar(100) NOT NULL COMMENT '환경변수 코드 (예: $$[DR_UN_SYB]/MAN)',
+  `code_name` varchar(100) NOT NULL COMMENT '환경변수 실제 경로',
+  `env_code` varchar(50) GENERATED ALWAYS AS (concat(substring_index(`code`,']',1),']')) STORED COMMENT '환경변수명 (code 에서 추출)',
+  `env_name` varchar(100) NOT NULL COMMENT '환경변수 기본 경로',
+  `group_code` varchar(50) NOT NULL COMMENT '코드분류',
+  `option_value1` varchar(100) DEFAULT NULL COMMENT '여유 필드 1',
+  PRIMARY KEY (`id`),
+  KEY `ix_env_code_env` (`env_code`),
+  KEY `ix_env_code_code` (`code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='환경변수 코드';
+
+-- exec_script_info
+CREATE TABLE IF NOT EXISTS `exec_script_info` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT COMMENT '스크립트 ID',
+  `shell_nm` varchar(100) NOT NULL COMMENT '스크립트 파일명 (예: collect_source.sh)',
+  `path` varchar(500) NOT NULL COMMENT '실행 경로 (예: /dawin_itc/server/script/code-anal/)',
+  `use_yn` char(1) NOT NULL DEFAULT 'Y' COMMENT '사용여부',
+  `script_desc` varchar(1000) NOT NULL COMMENT '설명',
+  `reg_dt` datetime NOT NULL DEFAULT current_timestamp() COMMENT '등록일시',
+  `del_yn` char(1) NOT NULL DEFAULT 'N' COMMENT '삭제여부',
+  PRIMARY KEY (`id`),
+  CONSTRAINT `ck_esi_shell_nm` CHECK (trim(`shell_nm`) <> ''),
+  CONSTRAINT `ck_esi_path` CHECK (trim(`path`) <> ''),
+  CONSTRAINT `ck_esi_script_desc` CHECK (trim(`script_desc`) <> ''),
+  CONSTRAINT `ck_esi_use_yn` CHECK (cast(`use_yn` as char charset binary) in ('Y','N')),
+  CONSTRAINT `ck_esi_del_yn` CHECK (cast(`del_yn` as char charset binary) in ('Y','N'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='실행명령어';
+
+-- exec_script_params
+CREATE TABLE IF NOT EXISTS `exec_script_params` (
+  `parent_id` bigint(20) NOT NULL COMMENT '스크립트 ID (exec_script_info.id)',
+  `id` bigint(20) NOT NULL AUTO_INCREMENT COMMENT '파라메터 ID',
+  `type` varchar(50) NOT NULL COMMENT '파라메터유형 (exec_params_value.param_type 과 연결)',
+  `is_editable` char(1) NOT NULL DEFAULT 'N' COMMENT '화면 수정가능여부',
+  `sort_ord` int(11) NOT NULL COMMENT '표시·바인딩 순서',
+  `reg_dt` datetime NOT NULL DEFAULT current_timestamp() COMMENT '등록일시',
+  `del_yn` char(1) NOT NULL DEFAULT 'N' COMMENT '삭제여부',
+  PRIMARY KEY (`id`),
+  KEY `ix_esp_parent` (`parent_id`,`sort_ord`),
+  CONSTRAINT `fk_esp_parent` FOREIGN KEY (`parent_id`) REFERENCES `exec_script_info` (`id`),
+  CONSTRAINT `ck_esp_type` CHECK (trim(`type`) <> ''),
+  CONSTRAINT `ck_esp_sort_ord` CHECK (`sort_ord` >= 1),
+  CONSTRAINT `ck_esp_is_editable` CHECK (cast(`is_editable` as char charset binary) in ('Y','N')),
+  CONSTRAINT `ck_esp_del_yn` CHECK (cast(`del_yn` as char charset binary) in ('Y','N'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='명령어 파라메터';
+
+-- exec_params_value
+CREATE TABLE IF NOT EXISTS `exec_params_value` (
+  `biz_se_cd` varchar(50) NOT NULL COMMENT '업무코드',
+  `param_type` varchar(50) NOT NULL COMMENT '파라메터유형 (exec_script_params.type)',
+  `param_value` varchar(500) NOT NULL COMMENT '파라메터값 ($xxx 이면 공통코드 parent_cd=xxx 목록)',
+  `reg_dt` datetime NOT NULL DEFAULT current_timestamp() COMMENT '등록일시',
+  `del_yn` char(1) NOT NULL DEFAULT 'N' COMMENT '삭제여부',
+  PRIMARY KEY (`biz_se_cd`,`param_type`),
+  CONSTRAINT `ck_epv_biz_se_cd` CHECK (trim(`biz_se_cd`) <> ''),
+  CONSTRAINT `ck_epv_param_type` CHECK (trim(`param_type`) <> ''),
+  CONSTRAINT `ck_epv_param_value` CHECK (trim(`param_value`) <> ''),
+  CONSTRAINT `ck_epv_del_yn` CHECK (cast(`del_yn` as char charset binary) in ('Y','N'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='실행파라메터정보';
+
+-- exec_run_hist
+CREATE TABLE IF NOT EXISTS `exec_run_hist` (
+  `run_id` bigint(20) NOT NULL AUTO_INCREMENT COMMENT '실행 ID',
+  `script_id` bigint(20) NOT NULL COMMENT '스크립트 ID',
+  `shell_nm` varchar(100) NOT NULL COMMENT '실행 당시 스크립트명',
+  `block_key` varchar(50) NOT NULL COMMENT '실행 블록 ($ 확장 코드, 없으면 -)',
+  `command` varchar(4000) NOT NULL COMMENT '실행 명령 (경로 + 인자)',
+  `status` varchar(10) NOT NULL COMMENT 'RUNNING / SUCCESS / FAIL',
+  `exit_code` int(11) DEFAULT NULL COMMENT '종료 코드 (실행 중 NULL)',
+  `output` longtext NOT NULL DEFAULT '' COMMENT '실행 출력 (앞부분 최대 1MB)',
+  `run_user` varchar(50) NOT NULL COMMENT '실행자',
+  `start_dt` datetime NOT NULL DEFAULT current_timestamp() COMMENT '시작일시',
+  `end_dt` datetime DEFAULT NULL COMMENT '종료일시 (실행 중 NULL)',
+  PRIMARY KEY (`run_id`),
+  KEY `ix_erh_script` (`script_id`,`start_dt`),
+  CONSTRAINT `ck_erh_status` CHECK (`status` in ('RUNNING','SUCCESS','FAIL'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='스크립트 실행 이력';
+
