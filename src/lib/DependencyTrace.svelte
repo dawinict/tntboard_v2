@@ -704,7 +704,7 @@
   });
 </script>
 
-<div class="trace-page text-white">
+<div class="fit-page mx-auto w-10/12 p-3 text-white">
   <section class="rounded-lg bg-gray-700 p-4">
     <h1 class="mb-4 rounded bg-lime-600 px-3 py-2 text-lg font-semibold">소스 분석</h1>
 
@@ -723,13 +723,13 @@
         class="rounded px-4 py-2 {direction === 'bottom-up' ? 'bg-sky-600 text-white' : 'bg-gray-600 text-gray-200 hover:bg-gray-500'}"
         on:click={() => changeDirection("bottom-up")}
       >상향식 조회 (DB/SQL → 프로그램(.ts/.cp/.sqc) → .sh)</button>
-      <!-- <button
+      <button
         type="button"
         role="tab"
         aria-selected={direction === "content-search"}
         class="rounded px-4 py-2 {direction === 'content-search' ? 'bg-sky-600 text-white' : 'bg-gray-600 text-gray-200 hover:bg-gray-500'}"
         on:click={() => changeDirection("content-search")}
-      >소스 상세분석</button> -->
+      >소스 상세분석</button>
       <button
         type="button"
         role="tab"

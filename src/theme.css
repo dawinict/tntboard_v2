@@ -240,8 +240,6 @@ input[type="checkbox"]:disabled { cursor: not-allowed; }
   .fit-donuts > .fit-donut { height: 220px; }
 }
 
-/* 소스 분석은 화면 전체 폭을 사용합니다. */
-.app-main > .trace-page { width: 100%; padding: 0; }
 .app-main .trace-page table:not(.ex-table) :is(th, td):is(.border) { border-width: 1px; }
 
 /* 조회조건 밖의 입력칸과 버튼 (표 안에서는 작은 크기, 스크립트 실행 화면은 execScript.css) */
