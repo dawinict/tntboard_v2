@@ -4,13 +4,15 @@
 //   GET /batchchain/flow     체인별 파일 흐름 (조건·정렬·페이징, 스텝마다 스크립트 / IN / OUT, tbatchChainFlow.js 참고)
 //   GET /batchchain/scripts    작업 목록 (부서·업무코드·작업명·작업내용 조건, 배치 선후행 화면, tbatchChainNeighbor.js 참고)
 //   GET /batchchain/neighbors  작업 1개의 선행·후행 작업 (배치 선후행, tbatchChainNeighbor.js 참고)
+//   POST /batchchain/jobflow/upload  CSV 형식의 .dat 파일을 batch_job_flow 에 넣기 (배치 선후행, tbatchJobFlowUpload.js 참고)
 //   GET /batchchain/related  스크립트 1개의 연관정보 (rsync_terastream_logs/deps 조회, tbatchChainRelated.js 참고)
 // =============================================================
-import { Router } from 'express';
+import express, { Router } from 'express';
 import batchChain from '../model/tbatchChain.js';
 import batchChainRelated from '../model/tbatchChainRelated.js';
 import batchChainFlow from '../model/tbatchChainFlow.js';
 import batchChainNeighbor from '../model/tbatchChainNeighbor.js';
+import batchJobFlowUpload from '../model/tbatchJobFlowUpload.js';
 
 const router = Router();
 
@@ -19,6 +21,7 @@ const SORT_KEYS = ['chain', 'cnt', 'upd'];   // servers/model/tbatchChainCommon.
 const LIST_SORT = { sort: 'upd', dir: 'desc' };    // 배치체인의 기본 정렬
 const FLOW_SORT = { sort: 'chain', dir: 'asc' };   // 파일흐름의 기본 정렬
 const MAX_PAGE = 100000;
+const MAX_UPLOAD_SIZE = '100mb';   // 업로드 파일의 최대 크기
 
 function badRequest(message) {
     const error = new Error(message);
@@ -106,6 +109,15 @@ router.get('/neighbors', async (req, res) => {
         res.json(await batchChainNeighbor.findNeighbors(jobId));
     } catch (error) {
         handleError(res, error, '선행·후행 작업 조회에 실패했습니다.', '배치 선후행 선행·후행 조회 오류:');
+    }
+});
+
+router.post('/jobflow/upload', express.raw({ type: 'application/octet-stream', limit: MAX_UPLOAD_SIZE }), async (req, res) => {
+    try {
+        if (!Buffer.isBuffer(req.body) || !req.body.length) throw badRequest('빈 파일입니다. 내용이 있는 .dat 파일을 골라 주세요.');
+        res.json(await batchJobFlowUpload.uploadFile(req.body));
+    } catch (error) {
+        handleError(res, error, '파일을 넣지 못했습니다. 서버 로그를 확인해 주세요.', '배치 선후행 파일 업로드 오류:');
     }
 });
 

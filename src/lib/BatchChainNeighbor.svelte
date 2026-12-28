@@ -8,11 +8,13 @@
   //   그림의 선행을 누르면 그 선행이, 후행을 누르면 그 후행이 더 펼쳐집니다. 다시 누르면 접힙니다.
   //   가운데 상자 밑의 "자세히"를 누르면 그림만 전체화면으로 보입니다 (components/ScriptMapPopup.svelte)
   //   상자 안의 돋보기를 누르면 그 작업의 수집된 소스(rsync_terastream_logs)를 팝업으로 보여줍니다 (components/SourceFileContentModal.svelte)
+  //   "파일 업로드"로 CSV 형식의 .dat 파일을 테이블에 넣습니다 (components/BatchJobFlowUpload.svelte)
   //   테이블: batch_job_flow (배치분석 엑셀) / 서버: servers/model/tbatchChainNeighbor.js
   // =============================================================
   import { onMount } from "svelte";
   import { rooturl } from "../aqtstore";
   import { CommonCodeSelect } from "./components/common";
+  import BatchJobFlowUpload from "./components/BatchJobFlowUpload.svelte";
   import ScriptDetailTable from "./components/ScriptDetailTable.svelte";
   import ScriptList from "./components/ScriptList.svelte";
   import ScriptMapPopup from "./components/ScriptMapPopup.svelte";
@@ -26,6 +28,7 @@
   let result: NeighborResult | null = null; // 고른 작업의 선행·후행
   let columns: Columns = { prev: [], next: [] }; // 그림의 선행 줄들과 후행 줄들
   let errorMessage = "";
+  let notice = ""; // 업로드 결과
   let loading = false;
   let popupOpen = false; // 전체화면 팝업
   let sourceOpen = false; // 소스 보기 팝업
@@ -55,6 +58,7 @@
     if (loading) return;
     loading = true;
     errorMessage = "";
+    notice = "";
     try {
       await task();
     } catch (error) {
@@ -76,6 +80,12 @@
     const script = pickScript(scriptResult.scripts);
     if (script) await drawMap(script.jobId);
     else result = null;
+  }
+
+  // 파일을 넣은 뒤 목록과 그림을 새로 조회
+  async function uploadAndSearch(upload: () => Promise<string>) {
+    notice = await upload();
+    await search();
   }
 
   // ---------- 그림 ----------
@@ -134,11 +144,14 @@
       <input class="q-search" type="search" placeholder="작업명 검색" aria-label="작업명 검색" maxlength="50" bind:value={conditions.keyword} />
       <input class="q-search" type="search" placeholder="작업내용 검색" aria-label="작업내용 검색" maxlength="50" bind:value={conditions.jobDesc} />
       <button type="submit" class="q-submit" disabled={loading}>{loading ? "조회 중..." : "조회"}</button>
+      <div class="q-actions"><BatchJobFlowUpload disabled={loading} onUpload={(upload) => run(() => uploadAndSearch(upload))} /></div>
     </form>
 
     {#if errorMessage}
       <p class="mx-3 mb-3 rounded bg-red-100 p-3 text-red-800" role="alert">{errorMessage}</p>
     {/if}
+
+    {#if notice}<p class="mx-3 mb-3 rounded bg-green-100 p-3 text-green-800" role="status">{notice}</p>{/if}
 
     <!-- 목록에 고를 것이 없으면(1개) 목록을 빼고 그림을 넓게 씀 -->
     <div class="work mx-3 mb-3" class:has-list={hasList}>
