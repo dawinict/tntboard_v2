@@ -1,0 +1,78 @@
+-- =============================================================
+-- 테이블 수정사항 (2026-12-25)
+--   바뀐 테이블 2개: exec_params_value, exec_script_params
+--   2차 수정: 스크립트 전용 값(script_id, script_key) 추가
+--   대상 DB: MariaDB 10.2 이상
+--
+--   [exec_params_value]
+--     biz_se_cd : 필수(NOT NULL) → NULL 허용 (NULL = 모든 업무 공통 값)
+--     id        : 추가. 자동 증가 번호, 새 기본키 (기존 기본키 biz_se_cd + param_type 은 제거)
+--     biz_key   : 추가. NULL 을 '' 로 바꾼 자동 계산 컬럼 (직접 입력하지 않음)
+--     script_id : 추가. 값을 쓸 스크립트 (NULL = 모든 스크립트, 번호가 있으면 그 스크립트에서만 사용)
+--     script_key: 추가. NULL 을 0 으로 바꾼 자동 계산 컬럼 (직접 입력하지 않음)
+--     uk_epv_script_biz_type (script_key, biz_key, param_type) : 추가. 같은 스크립트·업무·유형이 두 번 등록되지 않게 함
+--   [exec_script_params]
+--     fk_esp_parent : 참조키 제거
+--
+--   순서: 1. 확인 → 서버 중지 → 2. 백업 → 3. 변경 → 4. 결과 확인 → 새 소스 반영 → 서버 시작
+--   주의: 2, 3 은 한 번만 실행하고, 오류가 나면 멈추고 다음 문장을 실행하지 마세요.
+--   이 파일의 이전 버전(script_id 가 없던 것)을 이미 실행했다면 2, 3 대신 맨 아래 '추가 변경' 만 실행하세요.
+-- =============================================================
+SET NAMES utf8mb4;
+
+-- -------------------------------------------------------------
+-- 1. 확인 (조회만 함)
+-- -------------------------------------------------------------
+SELECT VERSION() AS version, DATABASE() AS db_name;
+
+-- id, biz_key, script_id 가 모두 없으면 : 2, 3 을 실행
+-- id, biz_key 는 있고 script_id 가 없으면 : 2, 3 은 건너뛰고 맨 아래 '추가 변경' 만 실행
+-- script_id 가 이미 있으면               : 모두 반영된 상태이니 아무것도 실행하지 마세요
+SHOW CREATE TABLE exec_params_value;
+
+-- 참조키 이름이 fk_esp_parent 가 아니면 3 의 이름을 바꿔 주세요. 결과가 없으면 3 의 두 번째 문장은 건너뛰세요.
+SELECT constraint_name FROM information_schema.key_column_usage
+ WHERE table_schema = DATABASE() AND table_name = 'exec_script_params' AND referenced_table_name IS NOT NULL;
+
+-- -------------------------------------------------------------
+-- 2. 백업
+-- -------------------------------------------------------------
+CREATE TABLE exec_params_value_bak_null LIKE exec_params_value;
+INSERT INTO exec_params_value_bak_null SELECT * FROM exec_params_value;
+
+-- -------------------------------------------------------------
+-- 3. 변경
+-- -------------------------------------------------------------
+ALTER TABLE exec_params_value
+  DROP PRIMARY KEY,
+  ADD COLUMN id bigint(20) NOT NULL AUTO_INCREMENT COMMENT '값 ID' FIRST,
+  ADD COLUMN script_id bigint(20) NULL DEFAULT NULL COMMENT '스크립트 ID (exec_script_info.id, NULL = 모든 스크립트)' AFTER id,
+  ADD PRIMARY KEY (id),
+  MODIFY COLUMN biz_se_cd varchar(50) NULL DEFAULT NULL COMMENT '업무코드 (NULL = 모든 업무 공통)',
+  ADD COLUMN biz_key varchar(50) GENERATED ALWAYS AS (IFNULL(biz_se_cd, '')) STORED COMMENT '중복 방지용 (자동 계산)',
+  ADD COLUMN script_key bigint(20) GENERATED ALWAYS AS (IFNULL(script_id, 0)) STORED COMMENT '중복 방지용 (자동 계산)',
+  ADD UNIQUE KEY uk_epv_script_biz_type (script_key, biz_key, param_type);
+
+ALTER TABLE exec_script_params DROP FOREIGN KEY fk_esp_parent;
+
+-- -------------------------------------------------------------
+-- 4. 결과 확인 (before_cnt 와 after_cnt 가 같아야 함)
+-- -------------------------------------------------------------
+SELECT (SELECT COUNT(*) FROM exec_params_value_bak_null) AS before_cnt,
+       (SELECT COUNT(*) FROM exec_params_value)          AS after_cnt;
+
+-- -------------------------------------------------------------
+-- 추가 변경 (이전 버전을 이미 실행한 DB 에서만 앞의 '-- ' 를 지우고 실행)
+-- -------------------------------------------------------------
+-- ALTER TABLE exec_params_value
+--   ADD COLUMN script_id bigint(20) NULL DEFAULT NULL COMMENT '스크립트 ID (exec_script_info.id, NULL = 모든 스크립트)' AFTER id,
+--   ADD COLUMN script_key bigint(20) GENERATED ALWAYS AS (IFNULL(script_id, 0)) STORED COMMENT '중복 방지용 (자동 계산)',
+--   DROP INDEX uk_epv_biz_type,
+--   ADD UNIQUE KEY uk_epv_script_biz_type (script_key, biz_key, param_type);
+
+-- -------------------------------------------------------------
+-- 되돌리기 (필요할 때만 앞의 '-- ' 를 지우고 실행. 소스도 이전 버전으로 같이 되돌려야 함)
+--   변경 뒤에 등록·수정한 값은 exec_params_value_after_null 에 남습니다.
+-- -------------------------------------------------------------
+-- RENAME TABLE exec_params_value TO exec_params_value_after_null, exec_params_value_bak_null TO exec_params_value;
+-- ALTER TABLE exec_script_params ADD CONSTRAINT fk_esp_parent FOREIGN KEY (parent_id) REFERENCES exec_script_info (id);
