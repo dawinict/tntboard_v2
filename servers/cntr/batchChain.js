@@ -2,12 +2,15 @@
 // batchChain.js — 배치 체인 실행순서 조회 API
 //   GET /batchchain          목록 (조건·정렬·페이징, tbatchChain.js 참고)
 //   GET /batchchain/flow     체인별 파일 흐름 (조건·정렬·페이징, 스텝마다 스크립트 / IN / OUT, tbatchChainFlow.js 참고)
+//   GET /batchchain/scripts    작업 목록 (부서·업무코드·작업명·작업내용 조건, 배치 선후행 화면, tbatchChainNeighbor.js 참고)
+//   GET /batchchain/neighbors  작업 1개의 선행·후행 작업 (배치 선후행, tbatchChainNeighbor.js 참고)
 //   GET /batchchain/related  스크립트 1개의 연관정보 (rsync_terastream_logs/deps 조회, tbatchChainRelated.js 참고)
 // =============================================================
 import { Router } from 'express';
 import batchChain from '../model/tbatchChain.js';
 import batchChainRelated from '../model/tbatchChainRelated.js';
 import batchChainFlow from '../model/tbatchChainFlow.js';
+import batchChainNeighbor from '../model/tbatchChainNeighbor.js';
 
 const router = Router();
 
@@ -81,6 +84,28 @@ router.get('/flow', async (req, res) => {
         res.json(await batchChainFlow.findPage({ ...readConditions(req.query), ...readSort(req.query, FLOW_SORT), ...readPaging(req.query) }));
     } catch (error) {
         handleError(res, error, '배치 체인 파일흐름 조회에 실패했습니다.', '배치 체인 파일흐름 조회 오류:');
+    }
+});
+
+router.get('/scripts', async (req, res) => {
+    try {
+        const keyword = optionalText(req.query.keyword, '작업명');
+        const jobDesc = optionalText(req.query.jobDesc, '작업내용');
+        const appCd = optionalText(req.query.appCd, '업무코드');
+        const deptCd = optionalText(req.query.deptCd, '부서');
+        res.json(await batchChainNeighbor.findScripts({ keyword, jobDesc, appCd, deptCd }));
+    } catch (error) {
+        handleError(res, error, '작업 목록 조회에 실패했습니다.', '배치 선후행 작업 목록 조회 오류:');
+    }
+});
+
+router.get('/neighbors', async (req, res) => {
+    try {
+        const jobId = optionalText(req.query.jobId, '작업명', 100);
+        if (!jobId) throw badRequest('작업명을 입력해 주세요.');
+        res.json(await batchChainNeighbor.findNeighbors(jobId));
+    } catch (error) {
+        handleError(res, error, '선행·후행 작업 조회에 실패했습니다.', '배치 선후행 선행·후행 조회 오류:');
     }
 });
 

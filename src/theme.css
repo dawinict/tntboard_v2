@@ -73,6 +73,7 @@
   --c-gray400: 61 61 71;
   --c-green-line: 47 107 86;
   --c-menu: 34 34 41;
+  --scroll-thumb: rgb(224 224 255 / 0.27); /* 스크롤 막대 (토스증권 다크 값) */
 }
 /* 라이트 모드 (상단 오른쪽 아이콘으로 전환, src/theme.js) */
 :root[data-theme="light"] {
@@ -113,6 +114,7 @@
   --c-gray400: 209 214 219;
   --c-green-line: 120 200 165;
   --c-menu: 255 255 255;
+  --scroll-thumb: rgb(0 29 58 / 0.18); /* 스크롤 막대 (토스증권 라이트 값) */
 }
 /* 글꼴: 토스 글꼴은 토스 전용이라, 가장 비슷한 무료 글꼴 Pretendard(OFL)를 프로그램에 넣어 인터넷 없이도 보이게 함 */
 @font-face { font-family: Pretendard; font-weight: 45 920; font-display: swap; src: url("./assets/fonts/PretendardVariable.woff2") format("woff2"); }
@@ -396,6 +398,19 @@ button:is(.bg-green-500, .bg-green-700) { color: rgb(var(--c-green)); font-weigh
 button:disabled { opacity: 0.45; cursor: not-allowed; }
 button.border.bg-blue-700, button[type="submit"].border { background-color: #3182f6; color: #fff; }
 button.border.bg-blue-700:hover:not(:disabled), button[type="submit"].border:hover:not(:disabled) { background-color: #2272eb; }
+
+/* 스크롤 막대: 토스증권 웹처럼 얇고 둥근 막대만 보이고, 마우스를 올린 영역에서만 나타남
+   자리(14px)는 늘 비워 두어 막대가 나타날 때 화면이 밀리지 않음. 보이는 굵기 = 14 - 테두리 4 x 2 = 6px
+   휴대폰은 원래 얇은 막대가 나오므로 마우스를 쓰는 기기에만 적용. 로그인 화면은 app-shell 밖이라 그대로임 */
+@media (hover: hover) and (pointer: fine) {
+  .app-shell ::-webkit-scrollbar { width: 14px; height: 14px; }
+  .app-shell ::-webkit-scrollbar-track { background: transparent; }
+  .app-shell ::-webkit-scrollbar-corner { background: transparent; }
+  .app-shell ::-webkit-scrollbar-thumb { min-width: 40px; min-height: 40px; border: 4px solid transparent; border-radius: 999px; background-clip: content-box; }
+  .app-shell :is(:hover, :focus-visible, textarea)::-webkit-scrollbar-thumb { background-color: var(--scroll-thumb); }
+  /* 크롬은 마우스를 올려도 스크롤 막대를 다시 그리지 않음. 보이지 않는 테두리 색을 함께 바꿔 다시 그리게 함 (지우면 막대가 안 나타남) */
+  :where(.app-shell :hover) { outline-color: transparent; }
+}
 
 /* 로그인 화면: 기존 밝은 디자인 유지 (tailwind.config.js 에서 바꾼 색을 원래 값으로 되돌림) */
 html:root:has(.login-page) { color-scheme: normal; background: none; color: #000; }

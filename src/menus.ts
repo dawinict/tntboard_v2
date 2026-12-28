@@ -15,6 +15,7 @@ import DataVerification from "./lib/DataVerification.svelte";
 import BatchJobManagement from "./lib/BatchJobManagement.svelte";
 import BatchChainList from "./lib/BatchChainList.svelte";
 import BatchChainFlow from "./lib/BatchChainFlow.svelte";
+import BatchChainNeighbor from "./lib/BatchChainNeighbor.svelte";
 import TransformBoard from "./lib/TransformBoard.svelte";
 import UserUploadManagement from "./lib/UserUploadManagement.svelte";
 import PerformUploadManagement from "./lib/PerformUploadManagement.svelte";
@@ -51,6 +52,7 @@ export const menus: Menu[] = [
       { label: "배치작업이력", component: BatchJobManagement, batchJobView: "history" },
       { label: "배치체인", component: BatchChainList },
       { label: "배치체인 파일흐름", component: BatchChainFlow },
+      { label: "배치 선후행", component: BatchChainNeighbor },
     ],
   },
   { label: "이행", pages: [{ label: "이행", component: TransformBoard }] },

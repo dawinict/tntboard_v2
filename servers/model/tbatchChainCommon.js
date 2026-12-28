@@ -40,7 +40,7 @@ export function splitJobIds(jobIds) {
 }
 
 // LIKE 검색어에 든 \ % _ 를 특수문자가 아니라 글자 그대로 찾도록 바꿈
-function likeContains(text) {
+export function likeContains(text) {
     return `%${text.replace(/[\\%_]/g, '\\$&')}%`;
 }
 
