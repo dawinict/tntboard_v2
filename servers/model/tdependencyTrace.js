@@ -131,7 +131,7 @@ const buildTopDownQuery = ({
                     D.ref_target AS current_target,
                     D.ref_type AS current_target_type,
                     D.match_key AS current_match_key,
-                    CAST(CONCAT(T.sort_path, ' > ', LPAD(D.dep_id, 10, '0')) AS CHAR(4000)) AS sort_path,
+                    CAST(CONCAT(T.sort_path, ' > ', LPAD(IFNULL(D.dep_id,'9999'), 10, '0')) AS CHAR(4000)) AS sort_path,
                     T.sort_path AS parent_sort_path
                 FROM level_one T
                 STRAIGHT_JOIN rsync_terastream_logs L
@@ -141,7 +141,7 @@ const buildTopDownQuery = ({
                       OR (T.current_target_type = 'sh_call' AND L.file_ext = 'sh')
                  )
                  ${childServerFilter.sql}
-                STRAIGHT_JOIN rsync_terastream_deps D ON D.log_id = L.id
+                LEFT JOIN rsync_terastream_deps D ON D.log_id = L.id
                 WHERE T.current_target_type NOT IN ('c_call', 'ts_call')
 
                 UNION ALL
@@ -159,7 +159,7 @@ const buildTopDownQuery = ({
                     D.ref_target AS current_target,
                     D.ref_type AS current_target_type,
                     D.match_key AS current_match_key,
-                    CAST(CONCAT(T.sort_path, ' > ', LPAD(D.dep_id, 10, '0')) AS CHAR(4000)) AS sort_path,
+                    CAST(CONCAT(T.sort_path, ' > ', LPAD(IFNULL(D.dep_id,'9999'), 10, '0')) AS CHAR(4000)) AS sort_path,
                     T.sort_path AS parent_sort_path
                 FROM level_one T
                 STRAIGHT_JOIN rsync_terastream_logs L
@@ -169,7 +169,7 @@ const buildTopDownQuery = ({
                       CONCAT(T.current_match_key, '.sqc')
                  )
                  ${childServerFilter.sql}
-                STRAIGHT_JOIN rsync_terastream_deps D ON D.log_id = L.id
+                LEFT JOIN rsync_terastream_deps D ON D.log_id = L.id
                 WHERE T.current_target_type = 'c_call'
 
                 UNION ALL
@@ -187,14 +187,14 @@ const buildTopDownQuery = ({
                     D.ref_target AS current_target,
                     D.ref_type AS current_target_type,
                     D.match_key AS current_match_key,
-                    CAST(CONCAT(T.sort_path, ' > ', LPAD(D.dep_id, 10, '0')) AS CHAR(4000)) AS sort_path,
+                    CAST(CONCAT(T.sort_path, ' > ', LPAD(IFNULL(D.dep_id,'9999'), 10, '0')) AS CHAR(4000)) AS sort_path,
                     T.sort_path AS parent_sort_path
                 FROM level_one T
                 STRAIGHT_JOIN rsync_terastream_logs L
                   ON L.file_ext = 'ts'
-                 AND L.file_name LIKE CONCAT(REPLACE(T.current_match_key, '_', '\\\\_'), '\\\\_%')
+                 AND L.file_name LIKE CONCAT(T.current_match_key, '%')
                  ${childServerFilter.sql}
-                STRAIGHT_JOIN rsync_terastream_deps D ON D.log_id = L.id
+                LEFT JOIN rsync_terastream_deps D ON D.log_id = L.id
                 WHERE T.current_target_type = 'ts_call'
             ),
             all_levels AS (
