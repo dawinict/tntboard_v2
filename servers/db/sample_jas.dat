@@ -1,0 +1,18 @@
+﻿수행시스템,수행시스템한글명,어플리케이션코드,작업명,작업내용,자동화/수시,병렬수행여부,작업주기,배치작업기준일,선행작업명,후행작업명,작업위치주소,실행파라메터,온라인영향여부,대외기관전송여부
+dadbto01,EDW SERVER정보,TAA,mtaaac01.sh,TETAAAC01_TED_01 데이터 변환 작업수행,자동화,아니오,일,매일,MTABAC01(은행상품 배치계 시스템),"mtaaac02.sh,mmfas316.sh",/fsutil/ctmjobs/ctmsorc,global,아니오,아니오
+dadbto01,EDW SERVER정보,TAA,mtaaac02.sh,TETAAAC01_LDD_01 데이터 적재 작업수행,자동화,아니오,일,매일,"mtaaac01.sh,","mtagaco1.sh,mtabdp2z.sh,mtablo17.sh,mmbnac01.sh,mkjodc11.sh,mmacd008.sh,mmfem070.sh,mmfem332.sh,mmbhbdeo.sh,mmavd039.sh,mmbcdw25.sh,mtabac0n.sh,mkjrd480.sh,mtabii24.sh,mtabdp2x.sh,mtabdp2y.sh,mmbjm754.sh",/fsutil/ctmjobs/ctmsorc,global,아니오,아니오
+dadbto01,EDW SERVER정보,TAA,mtaaac03.sh,TETAAAC02_TED_01 데이터 변환 작업수행,자동화,아니오,일,매일,MTABAC02(은행상품 배치계 시스템),mtaaac04.sh,/fsutil/ctmjobs/ctmsorc,global,아니오,아니오
+dadbto01,EDW SERVER정보,TAA,mtaaac04.sh,TETAAAC02_LDD_01 데이터 적재 작업수행,자동화,아니오,일,매일,mtaaac03.sh,mmbcdp18.sh,/fsutil/ctmjobs/ctmsorc,global,아니오,아니오
+dadbto01,EDW SERVER정보,TAA,mtaaac05.sh,TETAAAC03_TED_01 데이터 변환 작업수행,자동화,아니오,일,매일,MTABAC03(은행상품 배치계 시스템),"mtaaac06.sh,mmfas320.sh",/fsutil/ctmjobs/ctmsorc,global,아니오,아니오
+dadbto01,EDW SERVER정보,TAA,mtaaac06.sh,TETAAAC03_LDD_01 데이터 적재 작업수행,자동화,아니오,일,매일,mtaaac05.sh,,/fsutil/ctmjobs/ctmsorc,global,아니오,아니오
+dadbto01,EDW SERVER정보,TAA,mtaaac07.sh,TETAAAC05_TED_01 데이터 변환 작업수행,자동화,아니오,일,매일,MTABAC05(은행상품 배치계 시스템),mtaaac08.sh,/fsutil/ctmjobs/ctmsorc,global,아니오,아니오
+dadbto01,EDW SERVER정보,TAA,mtaaac08.sh,TETAAAC05_LDD_01 데이터 적재 작업수행,자동화,아니오,일,매일,mtaaac07.sh,mmbcdm31.sh,/fsutil/ctmjobs/ctmsorc,global,아니오,아니오
+dadbto01,EDW SERVER정보,TAA,mtaaac09.sh,TETAAAC10_TED_01 데이터 변환 작업수행,자동화,아니오,일,매일,MTABAC10(은행상품 배치계 시스템),mtaaac0a.sh,/fsutil/ctmjobs/ctmsorc,global,아니오,아니오
+dadbto01,EDW SERVER정보,TAA,mtaaac0a.sh,TETAAAC10_LDD_01 데이터 적재 작업수행,자동화,아니오,일,매일,mtaaac09.sh,mmbcdw03.sh,/fsutil/ctmjobs/ctmsorc,global,아니오,아니오
+dadbto01,EDW SERVER정보,TAA,mtaaac0b.sh,TETAAAC11_TED_01 데이터 변환 작업수행,자동화,아니오,일,매일,MTABAC11(은행상품 배치계 시스템),mtaaac0c.sh,/fsutil/ctmjobs/ctmsorc,global,아니오,아니오
+dadbto01,EDW SERVER정보,TAA,mtaaac0c.sh,TETAAAC11_LDD_01 데이터 적재 작업수행,자동화,아니오,일,매일,mtaaac0b.sh,"mtabfg9r.sh,mmbcdp02.sh,mtabac0w.sh,mtablo0j.sh,mtabfg0p.sh,mtablo0i.sh",/fsutil/ctmjobs/ctmsorc,global,아니오,아니오
+dadbto01,EDW SERVER정보,TAA,mtaaac0d.sh,TETAAAC31_TED_01 데이터 변환 작업수행,자동화,아니오,일,매일,MKJKDNDM(은행상품 후처리계 시스템),mtaaac0f.sh,/fsutil/ctmjobs/ctmsorc,global,아니오,아니오
+dadbto01,EDW SERVER정보,TAA,mtaaac0f.sh,TETAAAC31_LDD_01 데이터 적재 작업수행,자동화,아니오,일,매일,"mtaaac0d.sh,mtaaac2m.sh","mtablo17.sh,mtadlj11.sh,mtabac15.sh,mtabac0n.sh,mtabdp3g.sh,mtabac0a.sh",/fsutil/ctmjobs/ctmsorc,global,아니오,아니오
+dadbto01,EDW SERVER정보,TAA,mtaaac0h.sh,TETAAAC32_TED_01 데이터 변환 작업수행,자동화,아니오,일,매일,MKJKDNDM(은행상품 후처리계 시스템),mtaaac0i.sh,/fsutil/ctmjobs/ctmsorc,global,아니오,아니오
+dadbto01,EDW SERVER정보,TAA,mtaaac0i.sh,TETAAAC32_LDD_01 데이터 적재 작업수행,자동화,아니오,일,매일,"mtaaac0h.sh,mtaaac2o.sh","mtadlj13.sh,mtabac17.sh,mtabac0c.sh",/fsutil/ctmjobs/ctmsorc,global,아니오,아니오
+dadbto01,EDW SERVER정보,TAA,mtaaac0k.sh,TETAAAC33_TED_01 데이터 변환 작업수행,자동화,아니오,일,매일,MKJKDNDM(은행상품 후처리계 시스템),mtaaac0l.sh,/fsutil/ctmjobs/ctmsorc,global,아니오,아니오
