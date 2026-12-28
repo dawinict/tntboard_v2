@@ -7,11 +7,11 @@
 //   GET    /execscript/scripts/:id/params      파라메터 목록
 //   POST   /execscript/params/save             등록 / 수정
 //   DELETE /execscript/params/:id              삭제
-//   GET    /execscript/values                  값 목록 (?paramType=&bizSeCd=)
+//   GET    /execscript/values                  값 목록 (?paramType=&bizSeCd=, bizSeCd=공통 이면 공통 값만)
 //   GET    /execscript/values/options          값 등록용 선택 목록 (파라메터유형, 업무코드)
-//   POST   /execscript/values/save             등록 / 수정 { ..., original? }
-//   POST   /execscript/values/import           .dat(CSV) 업로드 (text/plain, 첫 행 BIZ_SE_CD,PARAM_TYPE,PARAM_VALUE)
-//   DELETE /execscript/values                  여러 건 삭제 { keys: [{ biz_se_cd, param_type }] }
+//   POST   /execscript/values/save             등록(id 없음) / 수정(id 있음). script_id 가 있으면 그 스크립트 전용 값
+//   POST   /execscript/values/import           .dat(CSV) 업로드 (text/plain, 첫 행 BIZ_SE_CD,PARAM_TYPE,PARAM_VALUE, BIZ_SE_CD 비우면 공통)
+//   DELETE /execscript/values                  여러 건 삭제 { ids: [값 ID] }
 //   [실행]
 //   GET    /execscript/scripts/:id/blocks      실행 블록
 //   POST   /execscript/run                     실행 { scriptId, blockKey, values, user } → { runId }
@@ -63,7 +63,7 @@ router.get('/values', handle('파라메터 값을 조회하지 못했습니다.'
     bizSeCd: typeof req.query.bizSeCd === 'string' ? req.query.bizSeCd.trim().slice(0, 50) : '',
 })));
 router.post('/values/save', handle('파라메터 값을 저장하지 못했습니다.',
-    async (req) => ({ rdata: 1, key: await texecScript.saveValue(req.body) })));
+    async (req) => ({ rdata: 1, id: await texecScript.saveValue(req.body) })));
 router.post('/values/import', express.text({ type: ['text/csv', 'text/plain'], limit: '1gb', defaultCharset: 'utf-8' }), handle('파일을 등록하지 못했습니다.',
     (req) => texecScript.importValues(req.body)));
 router.delete('/values', handle('파라메터 값을 삭제하지 못했습니다.',

@@ -1,0 +1,95 @@
+/* =============================================================
+   popup.css — 모든 팝업의 공통 디자인 (색은 theme.css 의 --c-... 값)
+   구조: pop-overlay(어두운 배경) > pop(팝업) > header(제목·×) / pop-body(내용, 넘치면 여기만 스크롤) / footer(버튼)
+   크기: is-small 400px, 기본 520px, is-mid 720px, is-wide 1024px, is-full 1280px
+   입력칸은 pop-body 안에 넣기만 하면 같은 모양이 됩니다.
+   ============================================================= */
+.pop-overlay { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgb(0 0 0 / 0.6); }
+.pop { display: flex; flex-direction: column; width: 100%; max-width: 520px; max-height: 90vh; max-height: 90dvh; overflow: hidden; border-radius: 24px; background: rgb(var(--c-soft)); color: rgb(var(--c-ink)); font-family: Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; font-size: var(--f-body); line-height: 1.5; text-align: left; }
+.pop.is-small { max-width: 400px; }
+.pop.is-mid { max-width: 720px; }
+.pop.is-wide { max-width: 1024px; }
+.pop.is-full { max-width: 1280px; }
+.pop > * { flex: none; }
+
+/* 제목 */
+.pop > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 24px 20px 14px 24px; }
+.pop > header h2 { min-width: 0; font-size: var(--f-small-title); font-weight: 700; line-height: 1.4; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.pop > header h2 small { margin-left: 6px; font-size: var(--f-label); font-weight: 500; letter-spacing: 0; color: rgb(var(--c-ink3)); }
+.pop-sub { margin-top: 2px; font-size: var(--f-body); color: rgb(var(--c-ink3)); }
+.pop-head-tools { display: flex; flex: none; align-items: center; gap: 8px; }
+.pop-close { flex: none; width: 32px; height: 32px; border-radius: 10px; color: rgb(var(--c-ink3)); font-size: 24px; line-height: 1; }
+.pop-close:hover { background: rgb(var(--c-button)); color: rgb(var(--c-ink)); }
+
+/* 내용 */
+.pop > .pop-body { display: grid; flex: 0 1 auto; align-content: start; gap: 16px; min-height: 0; padding: 4px 24px 8px; overflow: auto; }
+.pop-body > * { min-width: 0; }
+.pop-cols { display: grid; gap: 16px 12px; }
+@media (min-width: 640px) { .pop-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pop-field, .pop-body label:has(> :is(input:not([type="radio"], [type="checkbox"]), select)) { display: flex; flex-direction: column; gap: 6px; min-width: 0; color: rgb(var(--c-ink2)); font-size: var(--f-label); font-weight: 500; }
+.pop-body label > span.block { margin: 0; }
+.pop-field b { font-weight: 500; color: rgb(var(--c-red)); }
+.pop-hint { font-size: var(--f-label); font-weight: 400; color: rgb(var(--c-ink3)); }
+.pop-hint.is-on { color: rgb(var(--c-blue)); }
+.pop-err { font-size: var(--f-label); font-weight: 400; color: rgb(var(--c-red)); }
+.pop-alert { margin: 8px 24px 0; padding: 12px 16px; border-radius: 12px; background: rgb(var(--c-red-bg)); color: rgb(var(--c-red-text)); font-size: var(--f-body); }
+.pop-body > .pop-alert { margin: 0; }
+.pop-none { padding: 48px 16px; text-align: center; color: rgb(var(--c-ink3)); }
+.pop-none.is-error { color: rgb(var(--c-red)); }
+
+/* 입력칸: 화면마다 다른 입력칸 모양(theme.css, 각 화면 css)보다 먼저 적용되도록 .pop 을 세 번 적음 */
+.pop.pop.pop .pop-body :is(input:not([type="radio"], [type="checkbox"]), select, textarea) { width: 100%; min-width: 0; height: var(--h-form-input); margin: 0; padding: 0 16px; border: 0; border-radius: 14px; outline: none; background-color: rgb(var(--c-field)); box-shadow: none; color: rgb(var(--c-ink)); font-size: var(--f-field); font-weight: 500; }
+.pop.pop.pop.pop .pop-body select { padding: 0 10px 0 12px; }
+.pop.pop.pop.pop .pop-body textarea { display: block; height: auto; min-height: 96px; padding: 14px 16px; }
+.pop.pop.pop .pop-body :is(input, select, textarea)::placeholder { color: rgb(var(--c-ink3)); font-weight: 400; }
+.pop.pop.pop .pop-body :is(input:not([type="radio"], [type="checkbox"]), select, textarea):focus { box-shadow: inset 0 0 0 2px #3182f6; }
+.pop.pop.pop .pop-body :is(input:not([type="radio"], [type="checkbox"]), select, textarea):is([readonly], :disabled) { background-color: rgb(var(--c-inset)); color: rgb(var(--c-ink3)); }
+.pop.pop.pop .pop-body :is(input:not([type="radio"], [type="checkbox"]), select, textarea):is([aria-invalid="true"], .is-invalid) { background-color: rgb(var(--c-red-bg)); box-shadow: inset 0 0 0 1px rgb(var(--c-red-line)); }
+
+/* 둘 중 하나 고르기 (Y / N) */
+.pop-seg { display: flex; height: var(--h-form-input); padding: 4px; border-radius: 14px; background: rgb(var(--c-field)); }
+.pop-seg label { position: relative; display: grid; flex: 1; place-items: center; border-radius: 10px; color: rgb(var(--c-ink3)); font-weight: 600; cursor: pointer; }
+.pop-seg label:has(:checked) { background: rgb(var(--c-button-hover)); color: rgb(var(--c-ink)); }
+.pop-seg label:has(:focus-visible) { outline: 2px solid #3182f6; }
+.pop .pop-seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; }
+
+/* 목록이 있는 팝업 */
+.pop .pop-body table:not(.ex-table) :is(th, td) { padding: var(--p-cell-y) var(--p-cell-x); text-align: left; vertical-align: top; }
+.pop .pop-body thead { position: sticky; top: 0; z-index: 1; background: rgb(var(--c-soft)); }
+.pop .pop-body thead th { white-space: nowrap; }
+.pop .pop-body tr.is-link { cursor: pointer; }
+.pop .pop-body tr.is-selected, .pop .pop-body tr.is-selected:hover { background: rgb(var(--c-blue-bg)); }
+.pop > .pop-body.is-table { display: block; padding-top: 0; }
+.pop-list { min-height: 180px; max-height: 420px; padding: 4px 8px; border-radius: 16px; overflow: auto; background: rgb(var(--c-inset)); }
+.pop .pop-list thead { background: rgb(var(--c-inset)); }
+
+/* 소스 내용 보기: 검색줄은 고정, 아래 소스만 스크롤 */
+.pop > .pop-body.is-source { display: flex; flex: 1; flex-direction: column; gap: 12px; padding-bottom: 24px; overflow: hidden; }
+.pop-find { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pop.pop.pop .pop-find > input { flex: 1 1 240px; width: auto; }
+
+/* 버튼: 입력 팝업은 너비를 똑같이 나눈 큰 버튼, 넓은 팝업은 오른쪽 정렬 */
+.pop > footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 16px 24px 24px; }
+.pop-btn { flex: 1; min-width: 96px; height: var(--h-big-button); padding: 2px 28px; border-radius: 16px; background: rgb(var(--c-button)); color: rgb(var(--c-ink)); font-size: var(--f-big-button); font-weight: 600; white-space: nowrap; }
+.pop-btn:hover:not(:disabled) { background: rgb(var(--c-button-hover)); }
+.pop-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.pop .pop-btn.is-primary { background: #3182f6; color: #fff; }
+.pop .pop-btn.is-primary:hover:not(:disabled) { background: #2272eb; }
+.pop:is(.is-wide, .is-full) .pop-btn { flex: none; min-width: 80px; height: var(--h-large-button); padding: 2px 16px; border-radius: 14px; font-size: var(--f-big-button); }
+.pop .pop-btn.is-small { flex: none; min-width: var(--w-button); height: var(--h-button); padding: 2px var(--p-button); border-radius: var(--r-button); font-size: var(--f-body); }
+
+/* 휴대폰: 화면 아래에서 올라온 모양 */
+@media (max-width: 640px) {
+  .pop-overlay { align-items: flex-end; padding: 0; }
+  .pop { border-radius: 24px 24px 0 0; }
+  .pop > header { padding: 22px 16px 12px 20px; }
+  .pop > .pop-body { padding: 4px 20px 8px; }
+  .pop > footer { padding: 14px 20px calc(20px + env(safe-area-inset-bottom)); }
+  .pop.pop.pop .pop-body :is(input:not([type="radio"], [type="checkbox"]), select, textarea) { font-size: var(--f-field); } /* 16px 보다 작으면 아이폰이 화면을 확대함 */
+}
+
+/* 로그인 화면의 비밀번호 변경 창: 라이트 모드 색으로 고정 (로그인 화면은 항상 밝은 디자인) */
+.login-page .pop {
+  --c-soft: 255 255 255; --c-field: 242 244 246; --c-button: 229 232 235; --c-button-hover: 209 214 219;
+  --c-ink: 25 31 40; --c-ink2: 65 75 88; --c-ink3: 90 101 115;
+}

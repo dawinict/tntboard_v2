@@ -190,7 +190,7 @@
   }
 </script>
 
-<section class="mx-auto w-10/12 space-y-4 py-6 text-gray-100">
+<section class="fit-page fit-tall mx-auto w-10/12 space-y-4 py-6 text-gray-100">
   <header class="flex flex-wrap items-center justify-between gap-3">
     <div>
       <h1 class="text-2xl font-semibold">배치작업이력</h1>
@@ -199,31 +199,29 @@
     <button class={buttonClassName} on:click={() => dispatch("back")}>작업 목록</button>
   </header>
 
-  <div class="space-y-3 rounded-lg border border-gray-600 bg-gray-800 p-4">
-    <div class="grid gap-3 md:grid-cols-[1fr_1fr_1fr_auto]">
-      <label class="block text-sm">작업ID
-        <input class={inputClassName + " mt-1.5"} bind:value={searchJobId} on:keydown={(event) => event.key === "Enter" && search()} />
-      </label>
-      <div class="md:col-span-2">
-        <CommonCodeCascade
-          parentCategory="divCd"
-          childCategory="bizDiv"
-          bind:parentValue={deptSeCd}
-          bind:childValue={bizSeCd}
-          parentLabel="부서"
-          childLabel="업무코드"
-        />
-      </div>
-      <button class={buttonClassName + " self-end"} on:click={search} disabled={loading}>
-        {loading ? "조회 중..." : "검색"}
-      </button>
+  <div class="q-bar">
+    <input class="q-search" type="search" placeholder="작업ID 검색" aria-label="작업ID" bind:value={searchJobId} on:keydown={(event) => event.key === "Enter" && search()} />
+    <div class="q-contents">
+      <CommonCodeCascade
+        parentCategory="divCd"
+        childCategory="bizDiv"
+        bind:parentValue={deptSeCd}
+        bind:childValue={bizSeCd}
+        parentLabel="부서"
+        childLabel="업무코드"
+        parentPlaceholder="부서 전체"
+        childPlaceholder="업무코드 전체"
+      />
+      <DateTimeRange
+        bind:startValue={fromDateTime}
+        bind:endValue={toDateTime}
+        startLabel="배치 시작"
+        endLabel="배치 종료"
+      />
     </div>
-    <DateTimeRange
-      bind:startValue={fromDateTime}
-      bind:endValue={toDateTime}
-      startLabel="배치 시작 일시 (부터)"
-      endLabel="배치 종료 일시 (까지)"
-    />
+    <button class="q-submit" on:click={search} disabled={loading}>
+      {loading ? "조회 중..." : "조회"}
+    </button>
   </div>
 
   <div class="grid gap-4 rounded-lg border border-gray-600 bg-gray-800 p-4 md:grid-cols-[1fr_1fr_auto_auto] md:items-end">
@@ -250,7 +248,7 @@
   {#if errorMessage}<p class="rounded border border-red-500 bg-red-950/40 p-3 text-red-200" role="alert">{errorMessage}</p>{/if}
   {#if notice}<p class="rounded border border-emerald-600 bg-emerald-950/30 p-3 text-emerald-200" role="status">{notice}</p>{/if}
 
-  <div class="overflow-x-auto rounded-lg border border-gray-600">
+  <div class="fit-body overflow-x-auto rounded-lg border border-gray-600">
     <table class="w-full border-collapse text-left text-sm">
       <thead class="bg-gray-700">
         <tr>
@@ -293,19 +291,22 @@
 </section>
 
 {#if showForm}
-  <div class="fixed inset-0 z-40 flex items-center justify-center bg-gray-950/70 p-4" role="presentation" on:click={(event) => event.target === event.currentTarget && (showForm = false)}>
-    <section class="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-lg border border-gray-500 bg-gray-800 p-5 text-gray-100 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="batch-history-form-title">
-      <h2 id="batch-history-form-title" class="mb-4 text-xl font-semibold">{editingRow ? "회차 이력 수정" : "회차 이력 등록"}</h2>
-      <form class="space-y-4" on:submit={saveDetail}>
-        <label class="block text-sm">작업ID
-          <input disabled class={inputClassName + " mt-1.5"} bind:value={formJobId} required readonly={Boolean(editingRow)} />
+  <div class="pop-overlay" role="presentation" on:click={(event) => event.target === event.currentTarget && (showForm = false)}>
+    <form class="pop is-mid" role="dialog" aria-modal="true" aria-labelledby="batch-history-form-title" on:submit={saveDetail}>
+      <header>
+        <h2 id="batch-history-form-title">{editingRow ? "회차 이력 수정" : "회차 이력 등록"}</h2>
+        <button type="button" class="pop-close" on:click={() => (showForm = false)} aria-label="닫기">×</button>
+      </header>
+      <div class="pop-body">
+        <label class="pop-field">작업ID
+          <input bind:value={formJobId} maxlength="50" required readonly={Boolean(editingRow)} placeholder="작업ID를 입력하세요." />
         </label>
-        <div class="grid gap-3 sm:grid-cols-2">
-          <label class="block text-sm">IN 파일 경로
-            <input class={inputClassName + " mt-1.5"} bind:value={inDataFile} maxlength="255" />
+        <div class="pop-cols">
+          <label class="pop-field">IN 파일 경로
+            <input bind:value={inDataFile} maxlength="255" />
           </label>
-          <label class="block text-sm">OUT 파일 경로
-            <input class={inputClassName + " mt-1.5"} bind:value={outDataFile} maxlength="255" />
+          <label class="pop-field">OUT 파일 경로
+            <input bind:value={outDataFile} maxlength="255" />
           </label>
         </div>
         <DateTimeRange
@@ -315,15 +316,15 @@
           endLabel="배치 종료 일시"
           required={true}
         />
-        <label class="block text-sm">검증 결과
-          <textarea class={inputClassName + " mt-1.5 min-h-32"} bind:value={verificationResult} maxlength="1000000"></textarea>
+        <label class="pop-field">검증 결과
+          <textarea rows="4" bind:value={verificationResult} maxlength="1000000"></textarea>
         </label>
-        {#if errorMessage}<p class="text-sm text-red-300" role="alert">{errorMessage}</p>{/if}
-        <div class="flex justify-end gap-2 border-t border-gray-600 pt-4">
-          <button type="button" class={buttonClassName} on:click={() => (showForm = false)}>취소</button>
-          <button type="submit" class={buttonClassName} disabled={saving}>{saving ? "저장 중..." : "저장"}</button>
-        </div>
-      </form>
-    </section>
+      </div>
+      {#if errorMessage}<p class="pop-alert" role="alert">{errorMessage}</p>{/if}
+      <footer>
+        <button type="button" class="pop-btn" on:click={() => (showForm = false)}>취소</button>
+        <button type="submit" class="pop-btn is-primary" disabled={saving}>{saving ? "저장 중..." : "저장"}</button>
+      </footer>
+    </form>
   </div>
 {/if}

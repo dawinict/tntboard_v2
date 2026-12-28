@@ -1,0 +1,154 @@
+/* =============================================================
+   execScript.css — 스크립트 실행 / 실행 관리 / 실행 이력 화면 공통 디자인 (색은 theme.css)
+   사용처: ScriptExecution.svelte, ExecScriptManagement.svelte, ScriptRunHistory.svelte
+   색(--soft, --ink ...)과 바탕(.bc-page)은 batchChain.css 것을 같이 씁니다.
+   다른 화면에 영향이 없도록 모든 이름을 ex- 로 시작합니다.
+   ============================================================= */
+.ex-page { --card: rgb(var(--c-card)); --red: rgb(var(--c-red)); --redbg: rgb(var(--c-red-bg)); }
+.ex-page input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--btn); cursor: pointer; }
+.ex-page .is-mono { font-family: ui-monospace, Consolas, "Malgun Gothic", monospace; }
+
+/* 버튼 */
+.ex-btn { flex: none; min-width: var(--w-button); height: var(--h-button); padding: 2px var(--p-button); border-radius: var(--r-button); background: var(--soft2); color: var(--ink2); font-size: var(--f-body); font-weight: 600; white-space: nowrap; }
+.ex-btn:hover:not(:disabled) { background: rgb(var(--c-button-hover)); }
+.ex-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.ex-btn.is-small { min-width: var(--w-small-button); height: var(--h-small-button); padding: 2px var(--p-small-button); border-radius: var(--r-small-button); font-size: var(--f-label); }
+.ex-btn.is-large { min-width: 80px; height: var(--h-large-button); padding: 2px 16px; border-radius: 14px; font-size: var(--f-big-button); }
+.ex-btn.is-soft { background: var(--bluebg); color: var(--blue); }
+.ex-btn.is-soft:hover { background: rgb(var(--c-blue-bg-hover)); }
+.ex-btn.is-danger { background: var(--redbg); color: var(--red); }
+.ex-btn.is-danger:hover:not(:disabled) { background: rgb(var(--c-red-hover)); }
+.ex-btn.is-primary { background: #3182f6; color: #fff; }
+.ex-btn.is-primary:hover:not(:disabled) { background: #2272eb; }
+
+/* 입력 */
+.ex-input { width: 100%; min-width: 0; height: var(--h-input); padding: 0 var(--p-input); border-radius: var(--r-input); background: var(--soft2); color: var(--ink); font-size: var(--f-input); }
+.ex-input::placeholder { color: var(--ink3); }
+.ex-input:disabled { background: var(--soft); color: var(--ink3); cursor: not-allowed; }
+.ex-input option { background: rgb(var(--c-soft)); color: rgb(var(--c-ink)); }
+.ex-input.is-area { height: 96px; padding: 10px 14px; }
+.ex-input.is-invalid { background: var(--redbg); color: rgb(var(--c-red-text)); box-shadow: inset 0 0 0 1px rgb(var(--c-red-line)); }
+.ex-err { font-size: var(--f-label); color: var(--red); }
+
+/* 안내 문구 */
+.ex-alert { flex: none; max-height: 12rem; margin-top: 10px; padding: 10px 16px; border-radius: 12px; overflow: auto; font-size: var(--f-body); white-space: pre-line; }
+.ex-alert.is-error { background: var(--redbg); color: rgb(var(--c-red-text)); }
+.ex-alert.is-info { background: rgb(var(--c-green-bg)); color: rgb(var(--c-green)); }
+.ex-help { font-size: var(--f-label); font-weight: 600; color: var(--blue); cursor: help; }
+.ex-note { font-size: var(--f-label); color: var(--ink3); }
+.ex-warn { font-size: var(--f-label); color: rgb(var(--c-amber)); }
+
+/* 스크립트 실행: 한 화면에 많이 보이도록 업무 1개를 한 줄로 [체크 | 업무명·자세히 | 실행 명령어 | 실행] */
+.ex-page.is-compact { padding: 10px 20px; }
+.ex-command { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 6px; }
+.ex-command .bc-title { font-size: var(--f-title); }
+.ex-command label { display: flex; align-items: center; gap: 10px; color: var(--ink2); font-size: var(--f-label); font-weight: 600; }
+.ex-command .bc-select { width: 260px; max-width: 100%; height: var(--h-button); border-radius: 10px; font-size: var(--f-input); color: var(--ink); }
+.ex-desc { flex: 1 1 200px; font-size: var(--f-body); color: var(--ink3); }
+.ex-command-actions { display: flex; gap: 8px; margin-left: auto; }
+.ex-all, .ex-block { display: grid; flex: none; grid-template-columns: 18px 250px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 1px 8px 1px 12px; }
+.ex-all { padding-bottom: 4px; font-size: var(--f-label); color: var(--ink3); }
+.ex-all label { display: flex; grid-column: 1 / 3; align-items: center; gap: 12px; color: var(--ink2); cursor: pointer; }
+.ex-blocks { display: flex; flex: 1; flex-direction: column; gap: 3px; min-height: 0; overflow: auto; }
+.ex-block { border-radius: 8px; background: rgb(var(--c-open)); }
+.ex-block.is-checked { background: var(--card); }
+.ex-block-check { display: flex; }
+.ex-block-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.ex-block-name { min-width: 0; font-size: var(--f-body); font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.ex-block .ex-btn { min-width: var(--w-small-button); height: var(--h-small-button); padding: 2px var(--p-small-button); border-radius: var(--r-small-button); font-size: var(--f-label); }
+.ex-command-line { font-family: ui-monospace, Consolas, monospace; font-size: var(--f-body); line-height: 1.4; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
+.ex-command-line mark { padding: 0 5px; border-radius: 5px; background: var(--redbg); color: var(--red); white-space: nowrap; }
+.ex-block-detail { display: flex; flex-wrap: wrap; align-items: center; grid-column: 2 / -1; gap: 4px 16px; padding: 2px 0 4px; }
+.ex-block-detail > :is(.ex-block-path, .ex-err) { flex: 1 0 100%; }
+.ex-block-path { display: flex; flex-wrap: wrap; gap: 0 16px; font-size: var(--f-label); color: var(--ink3); overflow-wrap: anywhere; }
+.ex-block-path b { font-weight: 500; color: var(--ink2); }
+.ex-param { display: flex; align-items: center; gap: 6px; max-width: 100%; font-size: var(--f-label); color: var(--ink2); }
+.ex-param > span { flex: none; }
+.ex-param small { font-size: var(--f-caption); color: var(--ink3); }
+.ex-param .ex-input { flex: 0 1 auto; width: calc(var(--len) * 1ch + 26px); min-width: 0; height: 28px; padding: 0 10px; border-radius: 7px; font-size: var(--f-body); }
+
+/* 스크립트 실행 관리 */
+.ex-head { display: flex; flex: none; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.ex-grid { display: grid; flex: 1; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; min-height: 0; margin-top: 12px; }
+.ex-panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 14px 8px 8px; border-radius: 16px; background: var(--card); }
+.ex-panel.is-full { grid-column: 1 / -1; }
+.ex-panel-head { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 0 10px 8px; }
+.ex-panel-head h2 { font-size: var(--f-section); font-weight: 700; }
+.ex-count { margin-left: 4px; font-size: var(--f-label); font-weight: 500; color: var(--ink3); }
+.ex-panel-body { flex: 1; min-height: 0; overflow: auto; }
+.ex-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ex-tools .ex-input { height: var(--h-input); font-size: var(--f-input); }
+.ex-tools select.ex-input { padding: 0 var(--p-input); font-weight: 600; }
+.ex-tools .ex-input.is-type { width: 170px; }
+.ex-tools .ex-input.is-biz { width: 150px; }
+.ex-gap { width: 10px; }
+.ex-table { --p-table-side: 10px; width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0 5px; text-align: left; font-size: var(--f-table); }
+.ex-table th { position: sticky; top: 0; z-index: 1; padding: 6px 10px; background: var(--card); color: var(--ink3); font-size: var(--f-label); font-weight: 500; white-space: nowrap; }
+/* 배치체인 목록처럼 행마다 테두리 카드로 구분 (행 사이 간격은 위 border-spacing) */
+.ex-table td { padding: 7px 10px; border: solid rgb(var(--c-strong)); border-width: 1px 0; color: var(--ink2); overflow-wrap: anywhere; }
+.ex-table td:first-child { border-left-width: 1px; border-radius: 10px 0 0 10px; }
+.ex-table td:last-child { border-right-width: 1px; border-radius: 0 10px 10px 0; }
+.ex-table td.ex-none { border-width: 0; }
+.ex-table tr.is-link { cursor: pointer; }
+.ex-table tbody tr:hover td:not(.ex-none) { border-color: var(--ink3); background: rgb(var(--c-row-hover)); }
+.ex-table tbody tr.is-selected td { border-color: var(--blue); background: var(--bluebg); }
+.ex-table .is-strong { font-weight: 600; color: var(--ink); }
+.ex-table .is-dim { color: var(--ink3); }
+.ex-table .is-value { color: rgb(var(--c-green)); }
+.ex-table .is-actions { text-align: right; white-space: nowrap; }
+.ex-none { padding: 32px 10px; text-align: center; font-size: var(--f-body); color: var(--ink3) !important; }
+.ex-yn { display: inline-block; min-width: 26px; padding: 1px 6px; border-radius: 6px; background: var(--soft2); color: var(--ink3); font-size: var(--f-caption); font-weight: 700; text-align: center; }
+.ex-yn.is-yes { background: rgb(var(--c-green-bg)); color: rgb(var(--c-green)); }
+.ex-badge { margin-left: 4px; padding: 2px 8px; border-radius: 6px; background: rgb(var(--c-amber-bg)); color: rgb(var(--c-amber)); font-family: Pretendard, "Malgun Gothic", sans-serif; font-size: var(--f-label); }
+.ex-badge.is-only { margin-left: 0; overflow-wrap: anywhere; }
+.ex-badge.is-common { margin-left: 0; background: var(--bluebg); color: rgb(var(--c-blue-text, var(--c-blue))); }
+
+/* 팝업 (틀은 src/popup.css, 여기는 이 화면에만 있는 내용) */
+.ex-overlay { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgb(0 0 0 / 0.65); }
+.ex-overlay.is-busy { z-index: 50; background: rgb(0 0 0 / 0.4); }
+.ex-busy { display: flex; align-items: center; gap: 12px; padding: 16px 24px; border-radius: 16px; background: var(--soft); font-size: var(--f-body); }
+.ex-busy span { width: 20px; height: 20px; border: 2px solid rgb(var(--c-strong)); border-top-color: var(--blue); border-radius: 50%; }
+.pop-body .ex-alert { margin-top: 0; }
+.ex-guide { gap: 20px; font-size: var(--f-body); line-height: 1.65; color: var(--ink2); }
+.ex-guide h3 { margin-bottom: 4px; font-size: var(--f-section); font-weight: 700; color: var(--blue); }
+.ex-guide b { color: var(--ink); }
+.ex-guide ul, .ex-guide ol { padding-left: 20px; }
+.ex-guide ul { list-style: disc; }
+.ex-output { max-height: 18rem; margin-top: 8px; padding: 12px 16px; border-radius: 12px; overflow: auto; background: var(--bg); color: var(--ink); font-family: ui-monospace, Consolas, "Malgun Gothic", monospace; font-size: var(--f-label); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* 실행 결과 */
+.ex-run { padding: 14px 16px; border-radius: 14px; background: var(--soft2); }
+.ex-run-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: var(--f-label); color: var(--ink3); }
+.ex-run-head strong { font-size: var(--f-body); color: var(--ink); }
+.ex-run-head code { width: 100%; font-size: var(--f-label); overflow-wrap: anywhere; }
+.ex-run .ex-err { margin-top: 6px; }
+.ex-status { padding: 2px 10px; border-radius: 6px; background: rgb(var(--c-strong)); color: var(--ink2); font-weight: 700; }
+.ex-status.is-running { background: #3182f6; color: #fff; }
+.ex-status.is-success { background: rgb(var(--c-green-bg)); color: rgb(var(--c-green)); }
+.ex-status.is-fail { background: var(--redbg); color: var(--red); }
+
+/* 스크립트 실행 이력: 목록이 남은 높이를 모두 쓰고, 긴 명령어는 한 줄만 (전체는 팝업에서) */
+.ex-history { flex: 1; }
+.ex-link { font-weight: 600; color: var(--blue); }
+.ex-one-line { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ex-output.is-tall { max-height: 50vh; }
+
+@media (max-width: 1000px) {
+  .ex-blocks { overflow: visible; }
+  .ex-command label, .ex-command .bc-select { width: 100%; }
+  .ex-command label { flex-direction: column; align-items: stretch; gap: 6px; }
+  .ex-command-actions { width: 100%; margin-left: 0; }
+  .ex-command-actions .ex-btn { flex: 1; }
+  .ex-page.is-compact { padding: 12px 16px; }
+  .ex-all > span { display: none; }
+  .ex-block { grid-template-columns: 18px minmax(0, 1fr) auto; padding: 8px; }
+  .ex-block-head { justify-content: flex-start; }
+  .ex-command-line, .ex-block-detail { grid-column: 2 / -1; }
+  .ex-btn.is-run { grid-row: 1; grid-column: 3; }
+  .ex-input { font-size: var(--f-input); }
+  .ex-grid { flex: none; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .ex-panel-body { max-height: 60vh; }
+  .ex-table { min-width: 760px; }
+  .ex-history .ex-table { min-width: 1000px; }
+  .ex-panel.is-full .ex-table { min-width: 950px; } /* 칸이 가장 많은 실행파라메터정보 */
+}

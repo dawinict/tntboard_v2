@@ -107,15 +107,18 @@ export function validateParam(input = {}) {
  * @param {Input} [input]
  */
 export function validateValue(input = {}) {
+    const scriptId = text(input.script_id);
     const value = {
-        biz_se_cd: text(input.biz_se_cd).toUpperCase(),
+        script_id: scriptId ? Number(scriptId) : null,             // 비우면 null = 모든 스크립트에서 사용
+        biz_se_cd: text(input.biz_se_cd).toUpperCase() || null,   // 비우면 null = 모든 업무 공통
         param_type: text(input.param_type),
         param_value: text(input.param_value),
     };
     /** @type {Errors} */
     const errors = {};
-    required(errors, 'biz_se_cd', value.biz_se_cd, '업무코드', 50);
-    if (!errors.biz_se_cd && !TYPE_NAME.test(value.biz_se_cd)) errors.biz_se_cd = '업무코드는 영문·숫자·_ 만 쓸 수 있습니다.';
+    if (value.script_id !== null && (!Number.isInteger(value.script_id) || value.script_id < 1)) errors.script_id = '적용할 스크립트가 올바르지 않습니다.';
+    if (value.biz_se_cd) required(errors, 'biz_se_cd', value.biz_se_cd, '업무코드', 50);
+    if (value.biz_se_cd && !errors.biz_se_cd && !TYPE_NAME.test(value.biz_se_cd)) errors.biz_se_cd = '업무코드는 영문·숫자·_ 만 쓸 수 있습니다.';
     required(errors, 'param_type', value.param_type, '파라메터유형', 50);
     if (!errors.param_type) {
         if (value.param_type.startsWith('$')) errors.param_type = '$ 파라메터는 공통코드에서 값을 가져오므로 값을 등록하지 않습니다.';
@@ -124,6 +127,17 @@ export function validateValue(input = {}) {
     required(errors, 'param_value', value.param_value, '파라메터값', 500);
     return { errors, value };
 }
+
+const SECRET_TYPE = /pass|pwd|secret|token|credential|api_?key|(^|_)pw(_|$)/i;   // 화면에서 값을 가릴 파라메터유형
+
+/** @param {unknown} type */
+export const isSecret = (type) => SECRET_TYPE.test(text(type));
+
+/**
+ * 실행 명령어의 인자 1개 표시. 서버가 실행 이력에 남기는 명령어와 화면의 '자세히'가 같이 씀
+ * @param {string} value
+ */
+export const quoteArg = (value) => `"${value}"`;
 
 /**
  * 실행할 때 화면에서 넘어온 인자 1개 (수정가능 파라메터)

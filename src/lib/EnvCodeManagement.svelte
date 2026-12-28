@@ -309,7 +309,7 @@
   </div>
 {/if}
 
-<section class="mx-auto flex h-[calc(100dvh-4.25rem)] w-[96%] flex-col gap-2 py-2 text-gray-100">
+<section class="mx-auto flex h-full w-[96%] flex-col gap-2 py-2 text-gray-100">
   <!-- 제목 + 건수 -->
   <header class="flex flex-none items-center justify-between gap-3">
     <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -323,46 +323,46 @@
   </header>
 
   <!-- 조회 조건 (한 줄) -->
-  <div class="flex flex-none flex-wrap items-end gap-x-3 gap-y-2 rounded-lg border border-gray-600 bg-gray-800 px-3 py-2">
-    <label class="flex flex-col gap-0.5 text-xs text-gray-300">환경변수
-      <select class="h-8 w-48 rounded-md border border-gray-500 bg-gray-700 px-2 text-sm text-gray-100" bind:value={envCode} on:change={search}>
-        <option value="">전체</option>
+  <div class="q-bar">
+    <label class="q-field">
+      <select aria-label="환경변수" class="q-select" bind:value={envCode} on:change={search}>
+        <option value="">환경변수 전체</option>
         {#each envOptions as option}
           <option value={option.env_code}>{option.env_code} ({option.cnt})</option>
         {/each}
       </select>
     </label>
-    <label class="flex flex-col gap-0.5 text-xs text-gray-300">원본코드/경로
-      <input
-        class="h-8 w-56 rounded-md border border-gray-500 bg-gray-700 px-2 text-sm text-gray-100"
-        placeholder="예) MBH 또는 /fsshare21"
+    <label class="q-field">
+      <input aria-label="원본코드/경로"
+        class="q-search"
+        placeholder="원본코드 또는 경로 검색"
         bind:value={code}
         on:keydown={(event) => event.key === "Enter" && search()}
       />
     </label>
-    <label class="flex flex-col gap-0.5 text-xs text-gray-300">업무코드
-      <input
-        class="h-8 w-32 rounded-md border border-gray-500 bg-gray-700 px-2 text-sm text-gray-100"
-        placeholder="예) MAN"
+    <label class="q-field">
+      <input aria-label="업무코드"
+        class="q-search is-short"
+        placeholder="업무코드"
         bind:value={bizSeCd}
         on:keydown={(event) => event.key === "Enter" && search()}
       />
     </label>
-    <label class="flex flex-col gap-0.5 text-xs text-gray-300">페이지당
-      <select class="h-8 w-28 rounded-md border border-gray-500 bg-gray-700 px-2 text-sm text-gray-100" bind:value={size} on:change={search}>
+    <label class="q-field">
+      <select aria-label="페이지당" class="q-select" bind:value={size} on:change={search}>
         {#each PAGE_SIZES as option}
-          <option value={option}>{option}건</option>
+          <option value={option}>{option}개씩</option>
         {/each}
       </select>
     </label>
-    <div class="ml-auto flex gap-2">
+    <button class="q-submit" on:click={search} disabled={loading}>{loading ? "조회 중..." : "조회"}</button>
+    <div class="q-actions">
       <button
-        class="h-8 rounded-md border border-red-500 bg-red-900/40 px-3 text-sm text-red-100 hover:bg-red-800/60 disabled:opacity-40"
+        class="q-btn is-danger"
         on:click={deleteSelected}
         disabled={!selected.size}
       >선택 삭제{selected.size ? ` (${selected.size})` : ""}</button>
-      <button class="h-8 rounded-md border border-gray-500 bg-gray-700 px-3 text-sm hover:border-sky-400" on:click={() => openForm()}>등록</button>
-      <button class="btn-primary h-8 !py-0 text-sm" on:click={search} disabled={loading}>{loading ? "조회 중..." : "조회"}</button>
+      <button class="q-btn" on:click={() => openForm()}>등록</button>
     </div>
   </div>
 
@@ -377,7 +377,7 @@
     <table class="w-full table-fixed border-separate border-spacing-0 text-left text-sm">
       <colgroup>
         <col style="width: 2.75rem" /><col style="width: 4.5rem" /><col style="width: 5rem" /><col style="width: 6.5rem" /><col style="width: 22%" />
-        <col /><col style="width: 11rem" /><col style="width: 16%" /><col style="width: 9rem" /><col style="width: 4.5rem" />
+        <col /><col style="width: 11rem" /><col style="width: 16%" /><col style="width: 9rem" /><col style="width: 5.5rem" />
       </colgroup>
       <thead>
         <tr class="text-gray-100">
@@ -471,9 +471,9 @@
 <!-- 등록/수정 팝업 -->
 {#if showForm}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div class="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4" on:click|self={closeForm}>
+  <div class="pop-overlay" on:click|self={closeForm}>
     <form
-      class="w-full max-w-xl rounded-lg border border-gray-600 bg-gray-800 text-gray-100 shadow-2xl"
+      class="pop"
       role="dialog"
       aria-modal="true"
       aria-labelledby="env-form-title"
@@ -481,87 +481,87 @@
       bind:this={formEl}
       on:submit|preventDefault={saveForm}
     >
-      <header class="flex items-center justify-between border-b border-gray-600 px-4 py-3">
-        <h2 id="env-form-title" class="font-semibold">
+      <header>
+        <h2 id="env-form-title">
           {isEditing ? "환경변수 코드 수정" : "환경변수 코드 등록"}
-          {#if isEditing}<span class="ml-1 text-sm font-normal text-gray-400">(ID {form.id})</span>{/if}
+          {#if isEditing}<small>(ID {form.id})</small>{/if}
         </h2>
-        <button type="button" class="px-2 text-xl leading-none text-gray-400 hover:text-white" on:click={closeForm} aria-label="닫기">×</button>
+        <button type="button" class="pop-close" on:click={closeForm} aria-label="닫기">×</button>
       </header>
 
-      <div class="space-y-3 px-4 py-4">
+      <div class="pop-body">
         {#if formError}
-          <p class="rounded border border-red-500 bg-red-950/40 px-3 py-2 text-sm text-red-200" role="alert">{formError}</p>
+          <p class="pop-alert" role="alert">{formError}</p>
         {/if}
 
-        <div class="grid grid-cols-2 gap-3">
-          <label class="field"><span>분류 <span class="text-red-400">*</span></span>
+        <div class="pop-cols">
+          <label class="pop-field"><span>분류 <b>*</b></span>
             <input
-              class="inp" class:invalid={fieldError.group_code} aria-invalid={!!fieldError.group_code}
+              aria-invalid={!!fieldError.group_code}
               bind:this={firstInput} bind:value={form.group_code} maxlength="50" placeholder="env"
               on:input={() => edited("group_code")} on:blur={() => blurred("group_code")}
             />
-            {#if fieldError.group_code}<span class="err">{fieldError.group_code}</span>{/if}
+            {#if fieldError.group_code}<span class="pop-err">{fieldError.group_code}</span>{/if}
           </label>
-          <label class="field"><span>업무코드</span>
+          <label class="pop-field"><span>업무코드</span>
             <input
-              class="inp uppercase" class:invalid={fieldError.biz_se_cd} aria-invalid={!!fieldError.biz_se_cd}
+              class="uppercase" aria-invalid={!!fieldError.biz_se_cd}
               bind:value={form.biz_se_cd} maxlength="50" placeholder="MAN"
               on:input={() => edited("biz_se_cd")} on:blur={() => blurred("biz_se_cd")}
             />
-            {#if fieldError.biz_se_cd}<span class="err">{fieldError.biz_se_cd}</span>{/if}
+            {#if fieldError.biz_se_cd}<span class="pop-err">{fieldError.biz_se_cd}</span>{/if}
           </label>
         </div>
-        <label class="field"><span>원본코드 <span class="text-red-400">*</span></span>
+        <label class="pop-field"><span>원본코드 <b>*</b></span>
           <input
-            class="inp font-mono" class:invalid={fieldError.code} aria-invalid={!!fieldError.code}
+            class="font-mono" aria-invalid={!!fieldError.code}
             bind:value={form.code} maxlength="100" placeholder="$$[DR_UN_SYB]/MAN"
             on:input={() => edited("code")} on:blur={() => blurred("code")}
           />
           {#if fieldError.code}
-            <span class="err">{fieldError.code}</span>
+            <span class="pop-err">{fieldError.code}</span>
           {:else}
-            <span class="text-xs {previewEnv ? 'text-sky-300' : 'text-gray-400'}">환경변수: {previewEnv || "-"} (원본코드에서 자동 생성)</span>
+            <span class="pop-hint" class:is-on={previewEnv}>환경변수: {previewEnv || "-"} (원본코드에서 자동 생성)</span>
           {/if}
         </label>
-        <label class="field"><span>원본경로 <span class="text-red-400">*</span></span>
+        <label class="pop-field"><span>원본경로 <b>*</b></span>
           <input
-            class="inp font-mono" class:invalid={fieldError.code_name} aria-invalid={!!fieldError.code_name}
+            class="font-mono" aria-invalid={!!fieldError.code_name}
             bind:value={form.code_name} maxlength="100" placeholder={expectedPath || "/fsshare21/batch/unload/MAN"}
             on:input={() => edited("code_name")} on:blur={() => blurred("code_name")}
           />
-          {#if fieldError.code_name}<span class="err">{fieldError.code_name}</span>{/if}
+          {#if fieldError.code_name}<span class="pop-err">{fieldError.code_name}</span>{/if}
           {#if expectedPath && form.code_name.trim() !== expectedPath}
-            <span class="text-xs text-gray-400">
+            <span class="pop-hint">
               환경경로 + 원본코드 경로 = <span class="font-mono text-sky-300">{expectedPath}</span>
               <button type="button" class="ml-1 rounded border border-sky-500 px-1.5 text-sky-300 hover:bg-sky-900" on:click={applyExpectedPath}>적용</button>
             </span>
           {/if}
         </label>
-        <label class="field"><span>환경경로 <span class="text-red-400">*</span></span>
+        <label class="pop-field"><span>환경경로 <b>*</b></span>
           <input
-            class="inp font-mono" class:invalid={fieldError.env_name} aria-invalid={!!fieldError.env_name}
+            class="font-mono" aria-invalid={!!fieldError.env_name}
             bind:value={form.env_name} maxlength="100" placeholder="/fsshare21/batch/unload"
             on:input={() => edited("env_name")} on:blur={() => blurred("env_name")}
           />
-          {#if fieldError.env_name}<span class="err">{fieldError.env_name}</span>{/if}
+          {#if fieldError.env_name}<span class="pop-err">{fieldError.env_name}</span>{/if}
         </label>
-        <label class="field"><span>변수명</span>
+        <label class="pop-field"><span>변수명</span>
           <input
-            class="inp font-mono" class:invalid={fieldError.option_value1} aria-invalid={!!fieldError.option_value1}
+            class="font-mono" aria-invalid={!!fieldError.option_value1}
             bind:value={form.option_value1} maxlength="100" placeholder={previewOpt || "비우면 자동 입력"}
             on:input={() => edited("option_value1")} on:blur={() => blurred("option_value1")}
           />
-          {#if fieldError.option_value1}<span class="err">{fieldError.option_value1}</span>{/if}
+          {#if fieldError.option_value1}<span class="pop-err">{fieldError.option_value1}</span>{/if}
         </label>
-        <p class="text-xs text-gray-400">
+        <p class="pop-hint">
           앞뒤 공백은 저장할 때 지워지고, 업무코드는 대문자로 저장됩니다. 변수명을 비워 두면 환경변수에서 $$, [, ] 를 뺀 값(예: DR_UN_SYB)으로 저장됩니다.
         </p>
       </div>
 
-      <footer class="flex justify-end gap-2 border-t border-gray-600 px-4 py-3">
-        <button type="button" class="h-8 rounded-md border border-gray-500 bg-gray-700 px-3 text-sm hover:border-sky-400" on:click={closeForm} disabled={saving}>취소</button>
-        <button type="submit" class="btn-primary h-8 !py-0 text-sm" disabled={saving}>{saving ? "저장 중..." : isEditing ? "수정" : "등록"}</button>
+      <footer>
+        <button type="button" class="pop-btn" on:click={closeForm} disabled={saving}>취소</button>
+        <button type="submit" class="pop-btn is-primary" disabled={saving}>{saving ? "저장 중..." : isEditing ? "수정" : "등록"}</button>
       </footer>
     </form>
   </div>
@@ -572,8 +572,8 @@
     position: sticky;
     top: 0;
     z-index: 10;
-    border-bottom: 1px solid #4b5563;
-    background: #374151;
+    border-bottom: 1px solid rgb(var(--c-line));
+    background: rgb(var(--c-head));
     padding: 0.75rem;
     white-space: nowrap;
   }
@@ -582,49 +582,21 @@
     user-select: none;
   }
   .sortable:hover {
-    background: #4b5563;
+    background: rgb(var(--c-button));
   }
   .mark {
-    font-size: 0.75rem;
-    color: #7dd3fc;
+    font-size: var(--f-label);
+    color: rgb(var(--c-blue));
   }
   .td {
-    border-top: 1px solid #374151;
+    border-top: 1px solid rgb(var(--c-line));
     padding: 0.6rem 0.75rem;
   }
   .pg {
     min-width: 2rem;
-    border: 1px solid #4b5563;
-    border-radius: 0.25rem;
-    background: #374151;
+    border: 1px solid transparent;
+    border-radius: 0.625rem;
+    background: rgb(var(--c-button));
     padding: 0.25rem 0.5rem;
-  }
-  .field {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    font-size: 0.8rem;
-    color: #d1d5db;
-  }
-  .inp {
-    height: 2.25rem;
-    border: 1px solid #6b7280;
-    border-radius: 0.375rem;
-    background: #374151;
-    padding: 0 0.6rem;
-    font-size: 0.875rem;
-    color: #f3f4f6;
-  }
-  .inp:focus {
-    border-color: #38bdf8;
-    outline: none;
-  }
-  .inp.invalid {
-    border-color: #f87171;
-    background: rgb(127 29 29 / 0.25);
-  }
-  .err {
-    font-size: 0.75rem;
-    color: #fca5a5;
   }
 </style>

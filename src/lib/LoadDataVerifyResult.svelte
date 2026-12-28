@@ -121,9 +121,9 @@ function getSum(column) {
 
 
 {#if selected}
-<div class="mx-auto p-3 w-10/12 h-5/6">
-<div class="flex justify-between">
-  <div class="w-3/12 bg-gray-700 rounded-lg flex-wrap p-3" >
+<div class="fit-page mx-auto p-3 w-10/12 h-5/6">
+<div class="fit-row flex justify-between">
+  <div class="fit-side w-3/12 bg-gray-700 rounded-lg flex-wrap p-3" >
     <div class="flex mb-3 border  rounded border-zinc-600 text-zinc-100 bg-lime-600 ">
       
       <label class="px-3 w-full py-2  border-r border-l bg-lime-600 border-zinc-600  ">{$t.loadData.leftMainTitle}</label>
@@ -142,13 +142,14 @@ function getSum(column) {
     {/if}
   </div>
     
-  <div class="flex flex-wrap flex-row items-center mx-2 w-9/12">
+  <div class="fit-card flex flex-wrap flex-row items-center mx-2 w-9/12">
     {#if leftDates.length !== 0}
-        <div class="flex-col bg-gray-700 rounded-lg w-full" >
+        <div class="fit-card flex-col bg-gray-700 rounded-lg w-full" >
           <div class="flex w-full  border-b-2 border-gray-500 items-center">
               <h1 class="text-2xl w-3/5 tracking-tight text-yellow-100 p-3">{selData.dname} {$t.loadData.mainTopTitle}</h1>
               <h1 class="text-1xl w-2/5 text-end tracking-tight text-yellow-100 p-3">{$t.loadData.leftDate1}: {selData.wdate}</h1>
           </div>
+            <div class="fit-body">
             <!-- 상단 -->
             <div class="flex flex-wrap w-full p-3 justify-center">
               <div class="w-full overflow-auto bg-gray-800 p-3 rounded-lg">
@@ -282,6 +283,7 @@ function getSum(column) {
                     </tbody>
                 </table>
                 </div>
+            </div>
             </div>
         </div>
     {/if}

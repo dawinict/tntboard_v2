@@ -28,7 +28,6 @@
   };
 
   const dispatch = createEventDispatcher<{ openHistory: string }>();
-  const selectClassName = "min-h-10 w-full rounded-md border border-gray-500 bg-gray-700 px-3 py-2 text-sm text-gray-100 focus:border-sky-400 focus:outline-none";
   const buttonClassName = "rounded-md border border-gray-500 px-3 py-2 text-sm text-gray-100 hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50";
   let deptSeCd = "";
   let bizSeCd = "";
@@ -215,7 +214,7 @@
   }
 </script>
 
-<section class="mx-auto w-10/12 space-y-4 py-6 text-gray-100">
+<section class="fit-page fit-tall mx-auto w-10/12 space-y-4 py-6 text-gray-100">
   <header class="flex flex-wrap items-center justify-between gap-3">
     <div>
       <h1 class="text-2xl font-semibold">배치작업목록</h1>
@@ -223,6 +222,26 @@
     </div>
     <button class={buttonClassName} on:click={() => resetForm()}>작업 등록</button>
   </header>
+
+  <div class="q-bar">
+    <input class="q-search" type="search" placeholder="작업ID 검색" aria-label="작업ID" bind:value={searchJobId} on:keydown={(event) => event.key === "Enter" && search()} />
+    <div class="q-contents">
+      <CommonCodeCascade
+        parentCategory="divCd"
+        childCategory="bizDiv"
+        bind:parentValue={deptSeCd}
+        bind:childValue={bizSeCd}
+        parentLabel="부서"
+        childLabel="업무코드"
+        parentPlaceholder="부서 전체"
+        childPlaceholder="업무코드 전체"
+      />
+    </div>
+    <DateTimeInput bind:value={regDateTime} label="등록일시" />
+    <button class="q-submit" on:click={search} disabled={loading}>
+      {loading ? "조회 중..." : "조회"}
+    </button>
+  </div>
 
   <div class="grid gap-3 rounded-lg border border-gray-600 bg-gray-800 p-4 md:grid-cols-[1fr_auto_auto] md:items-end">
     <label class="block text-sm">CSV 형식 .dat 파일 (작업 등록 항목)
@@ -241,35 +260,10 @@
     <p class="text-xs text-gray-300 md:col-span-3">필수 컬럼: JOB_ID, JOB_NAME, DIV_CD, BIZ_SE_CD. 파일 내 모든 행이 정상일 때 함께 등록됩니다.</p>
   </div>
 
-  <div class="grid gap-3 rounded-lg border border-gray-600 bg-gray-800 p-4 md:grid-cols-[1fr_1fr_1fr_1fr_auto]">
-    <div class="md:col-span-2">
-      <CommonCodeCascade
-        parentCategory="divCd"
-        childCategory="bizDiv"
-        bind:parentValue={deptSeCd}
-        bind:childValue={bizSeCd}
-        parentLabel="부서"
-        childLabel="업무코드"
-      />
-    </div>
-    <DateTimeInput
-      bind:value={regDateTime}
-      label="등록일시"
-      className={selectClassName}
-    />
-    <label class="block text-sm">
-      <span class="mb-1.5 block">작업ID</span>
-      <input class={selectClassName} bind:value={searchJobId} on:keydown={(event) => event.key === "Enter" && search()} />
-    </label>
-    <button class={buttonClassName + " self-end"} on:click={search} disabled={loading}>
-      {loading ? "조회 중..." : "검색"}
-    </button>
-  </div>
-
   {#if errorMessage}<p class="rounded border border-red-500 bg-red-950/40 p-3 text-red-200" role="alert">{errorMessage}</p>{/if}
   {#if notice}<p class="rounded border border-emerald-600 bg-emerald-950/30 p-3 text-emerald-200" role="status">{notice}</p>{/if}
 
-  <div class="overflow-x-auto rounded-lg border border-gray-600">
+  <div class="fit-body overflow-x-auto rounded-lg border border-gray-600">
     <table class="w-full border-collapse text-left text-sm">
       <thead class="bg-gray-700">
         <tr>
@@ -305,13 +299,15 @@
 </section>
 
 {#if showForm}
-  <div class="fixed inset-0 z-40 flex items-center justify-center bg-gray-950/70 p-4" role="presentation" on:click={(event) => event.target === event.currentTarget && (showForm = false)}>
-    <section class="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-lg border border-gray-500 bg-gray-800 p-5 text-gray-100 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="batch-job-form-title">
-      <h2 id="batch-job-form-title" class="mb-4 text-xl font-semibold">{editingJobId ? "배치 작업 수정" : "배치 작업 등록"}</h2>
-      <form class="space-y-4" on:submit={saveMaster}>
-        <label class="block text-sm">작업 ID (시작 쉘 파일명)
+  <div class="pop-overlay" role="presentation" on:click={(event) => event.target === event.currentTarget && (showForm = false)}>
+    <form class="pop is-mid" role="dialog" aria-modal="true" aria-labelledby="batch-job-form-title" on:submit={saveMaster}>
+      <header>
+        <h2 id="batch-job-form-title">{editingJobId ? "배치 작업 수정" : "배치 작업 등록"}</h2>
+        <button type="button" class="pop-close" on:click={() => (showForm = false)} aria-label="닫기">×</button>
+      </header>
+      <div class="pop-body">
+        <label class="pop-field">작업 ID (시작 쉘 파일명)
           <input
-            class={selectClassName + " mt-1.5"}
             bind:value={formJobId}
             maxlength="50"
             required
@@ -319,10 +315,11 @@
             placeholder="예: batch_main.sh"
           />
         </label>
-        <div class="grid gap-3 sm:grid-cols-2">
-          <div class="block text-sm">
+        <div class="pop-cols">
+          <div class="pop-field">
             {#if editingJobId}
-              <p class="mt-2 text-gray-300">{rows.find((row) => row.jobId === editingJobId)?.deptSeNm ?? formDeptSeCd} / {rows.find((row) => row.jobId === editingJobId)?.bizSeNm ?? formBizSeCd}</p>
+              <span>부서 / 업무코드</span>
+              <p class="flex h-12 items-center">{rows.find((row) => row.jobId === editingJobId)?.deptSeNm ?? formDeptSeCd} / {rows.find((row) => row.jobId === editingJobId)?.bizSeNm ?? formBizSeCd}</p>
             {:else}
               <CommonCodeCascade
                 parentCategory="divCd"
@@ -334,22 +331,21 @@
               />
             {/if}
           </div>
-          <label class="block text-sm">작업명
-            <input class={selectClassName + " mt-1.5"} bind:value={jobName} maxlength="200" required />
+          <label class="pop-field">작업명
+            <input bind:value={jobName} maxlength="200" required />
           </label>
         </div>
-        <div class="grid gap-3 sm:grid-cols-2">
-          <label class="block text-sm">IN 파일 정보
-            <input class={selectClassName + " mt-1.5"} bind:value={inDataFileInfo} maxlength="255" />
+        <div class="pop-cols">
+          <label class="pop-field">IN 파일 정보
+            <input bind:value={inDataFileInfo} maxlength="255" />
           </label>
-          <label class="block text-sm">OUT 파일 정보
-            <input class={selectClassName + " mt-1.5"} bind:value={outDataFileInfo} maxlength="255" />
+          <label class="pop-field">OUT 파일 정보
+            <input bind:value={outDataFileInfo} maxlength="255" />
           </label>
         </div>
 <!--
         <label class="block text-sm">배치 실행 쉘
           <select
-            class={selectClassName + " mt-1.5"}
             bind:value={selectedShellId}
             on:change={() => {
               if (!selectedShell) return;
@@ -363,31 +359,33 @@
           </select>
         </label>
 -->
-        <label class="block text-sm">배치 실행 파일 경로
-          <input class={selectClassName + " mt-1.5"} bind:value={batchExecFile} maxlength="255" />
+        <label class="pop-field">배치 실행 파일 경로
+          <input bind:value={batchExecFile} maxlength="255" />
         </label>
         {#if selectedShell}
-          <button type="button" class={buttonClassName} on:click={() => (showTransferStatus = true)}>
+          <button type="button" class="pop-btn is-small" on:click={() => (showTransferStatus = true)}>
             선택 쉘의 이관상태 조회
           </button>
         {/if}
-        <div class="grid gap-3 sm:grid-cols-2">
-          <label class="block text-sm">소스명
-            <input class={selectClassName + " mt-1.5"} bind:value={sourceName} maxlength="255" />
+        <div class="pop-cols">
+          <label class="pop-field">소스명
+            <input bind:value={sourceName} maxlength="255" />
           </label>
-          <fieldset class="text-sm">
-            <legend class="mb-2">중요검증 여부</legend>
-            <label class="mr-4"><input type="radio" bind:group={importantYn} value="Y" /> Y</label>
-            <label><input type="radio" bind:group={importantYn} value="N" /> N</label>
-          </fieldset>
+          <div class="pop-field" role="radiogroup" aria-labelledby="important-yn-label">
+            <span id="important-yn-label">중요검증 여부</span>
+            <div class="pop-seg">
+              <label><input type="radio" bind:group={importantYn} value="Y" /> Y</label>
+              <label><input type="radio" bind:group={importantYn} value="N" /> N</label>
+            </div>
+          </div>
         </div>
-        {#if errorMessage}<p class="text-sm text-red-300" role="alert">{errorMessage}</p>{/if}
-        <div class="flex justify-end gap-2 border-t border-gray-600 pt-4">
-          <button type="button" class={buttonClassName} on:click={() => (showForm = false)}>취소</button>
-          <button type="submit" class={buttonClassName} disabled={saving}>{saving ? "저장 중..." : "저장"}</button>
-        </div>
-      </form>
-    </section>
+      </div>
+      {#if errorMessage}<p class="pop-alert" role="alert">{errorMessage}</p>{/if}
+      <footer>
+        <button type="button" class="pop-btn" on:click={() => (showForm = false)}>취소</button>
+        <button type="submit" class="pop-btn is-primary" disabled={saving}>{saving ? "저장 중..." : "저장"}</button>
+      </footer>
+    </form>
   </div>
 {/if}
 

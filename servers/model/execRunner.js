@@ -14,8 +14,8 @@ import fs from 'fs';
 import path from 'path';
 import { StringDecoder } from 'string_decoder';
 import mondb from '../db/dbconn.js';
-import texecScript, { validationError } from './texecScript.js';
-import { validateArg } from '../../src/lib/execScriptRules.js';
+import texecScript, { validationError, SINGLE_BLOCK } from './texecScript.js';
+import { quoteArg, validateArg } from '../../src/lib/execScriptRules.js';
 
 const SHELL = process.env.EXEC_SHELL || 'bash';
 const MAX_OUTPUT = 1024 * 1024;          // 보관할 출력 최대 크기
@@ -25,14 +25,6 @@ const KEEP_FINISHED_MS = 10 * 60 * 1000; // 끝난 실행을 메모리에 남겨
 const runs = new Map();
 /** 실행 중인 (스크립트 + 인자) 키 → runId */
 const activeKeys = new Map();
-
-function scriptFile(script) {
-    // 실행경로 + 스크립트명 (경로 끝 / 유무와 관계없이)
-    let dir = script.path.trim().replace(/\\/g, '/');
-    // Windows 서버: Git Bash 형식 /d/... 를 D:/... 로 (Node 의 파일 확인·작업폴더는 /d/ 를 드라이브로 모름)
-    if (process.platform === 'win32') dir = dir.replace(/^\/([A-Za-z])(?=\/|$)/, (_, drive) => `${drive.toUpperCase()}:`);
-    return path.posix.join(dir, script.shell_nm);
-}
 
 function emit(run, event) {
     for (const listener of run.listeners) {
@@ -92,7 +84,7 @@ const execRunner = {
                 if (checked.error) errors[param.id] = checked.error;
                 value = checked.value;
             } else if (param.missing) {
-                errors[param.id] = `${blockKey} 업무코드에 ${param.type} 값이 등록되어 있지 않습니다.`;
+                errors[param.id] = `${block.key === SINGLE_BLOCK ? '공통' : `${blockKey} 업무코드나 공통`}에 ${param.type} 값이 등록되어 있지 않습니다.`;
             }
             return value;
         });
@@ -102,7 +94,7 @@ const execRunner = {
             throw error;
         }
 
-        const file = scriptFile(script);
+        const { file } = script;
         if (!fs.existsSync(file)) throw validationError(`스크립트 파일이 서버에 없습니다: ${file}`, 404);
 
         const key = `${script.id}\u0000${args.join('\u0000')}`;
@@ -110,7 +102,7 @@ const execRunner = {
             throw validationError(`같은 인자로 이미 실행 중입니다. (실행 ID ${activeKeys.get(key)})`, 409);
         }
 
-        const command = [file, ...args.map((a) => `"${a}"`)].join(' ');
+        const command = [file, ...args.map(quoteArg)].join(' ');
         const user = String(input?.user ?? '').trim().slice(0, 50) || 'unknown';
         const result = await mondb.query(
             `INSERT INTO exec_run_hist (script_id, shell_nm, block_key, command, status, run_user) VALUES (?, ?, ?, ?, 'RUNNING', ?)`,

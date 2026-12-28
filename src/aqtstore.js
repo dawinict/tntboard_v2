@@ -9,7 +9,8 @@ export const isLogged = writable(/** @type {number | null} */ (null));
 export const authApps = writable("");
 export const userid = writable("");
 export const appids = writable([]) ;
-export const rooturl = readable('http://localhost:5880');
+// 접속한 주소의 5880 서버를 사용 (PC 는 localhost, 휴대폰은 PC 의 IP). 주소를 고정하면 휴대폰에서 로그인·조회가 안 됨
+export const rooturl = readable(`${window.location.protocol}//${window.location.hostname}:5880`);
 //export const rooturl = readable('http://192.168.0.150:5880');
 //export const rooturl = readable('http://192.168.0.10:5880');
 export const intlMs = writable(0);

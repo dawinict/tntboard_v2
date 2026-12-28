@@ -266,51 +266,24 @@
     </div>
   </div>
   {#if showModal}
-  <div class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center">
-    <div class="bg-white p-6 rounded-lg shadow-lg w-96">
-      <h3 class="text-xl font-semibold mb-4">비밀번호 변경</h3>
-
-      <div class="mb-4">
-        <label for="email" class="block text-sm font-medium text-gray-600">변경전 비밀번호</label>
-        <input
-          type="password"
-          id="id"
-          class="w-full px-4 py-2 mt-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-          placeholder="아이디를 입력하세요."
-          bind:value={opass}
-          bind:this={opassInput}
-        />
+  <div class="pop-overlay">
+    <div class="pop is-small" role="dialog" aria-modal="true" aria-labelledby="password-title">
+      <header><h2 id="password-title">비밀번호 변경</h2></header>
+      <div class="pop-body">
+        <label class="pop-field"><span>변경전 비밀번호</span>
+          <input type="password" placeholder="변경전 비밀번호를 입력하세요." bind:value={opass} bind:this={opassInput} />
+        </label>
+        <label class="pop-field"><span>변경할 비밀번호</span>
+          <input type="password" placeholder="비밀번호를 입력하세요." bind:value={npass1} bind:this={npass1Input} />
+        </label>
+        <label class="pop-field"><span>변경확인 비밀번호</span>
+          <input type="password" placeholder="확인 비밀번호를 입력하세요." bind:value={npass2} bind:this={npass2Input} />
+        </label>
       </div>
-      
-      <!-- 비밀번호 입력 -->
-      <div class="mb-6">
-        <label for="password" class="block text-sm font-medium text-gray-600">변경할 비밀번호</label>
-        <input
-          type="password"
-          id="password"
-          class="w-full px-4 py-2 mt-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-          placeholder="비밀번호를 입력하세요."
-          bind:value={npass1} 
-          bind:this={npass1Input}/>
-      </div>
-      <div class="mb-6">
-        <label for="password" class="block text-sm font-medium text-gray-600">변경확인 비밀번호</label>
-        <input
-          type="password"
-          id="password"
-          class="w-full px-4 py-2 mt-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-          placeholder="확인 비밀번호를 입력하세요."
-          bind:value={npass2} 
-          bind:this={npass2Input}/>
-      </div>
-      <div class="mt-4 flex justify-between">
-        <button on:click={toggleModal} class="px-4 py-2 bg-gray-300 text-gray-700 rounded-md">
-          취소
-        </button>
-        <button class="px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600" on:click={changepass}>
-          비밀번호 재설정
-        </button>
-      </div>
+      <footer>
+        <button class="pop-btn" on:click={toggleModal}>취소</button>
+        <button class="pop-btn is-primary" on:click={changepass}>비밀번호 재설정</button>
+      </footer>
     </div>
   </div>
 {/if}

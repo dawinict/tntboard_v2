@@ -570,9 +570,9 @@
     }
 </script>
 
-<div class="mx-auto p-3 w-10/12 h-5/6">
-    <div class="flex justify-between">
-        <div class="flex-col bg-gray-700 rounded-lg w-full">
+<div class="fit-page mx-auto p-3 w-10/12 h-5/6">
+    <div class="fit-row flex justify-between">
+        <div class="fit-card flex-col bg-gray-700 rounded-lg w-full">
             <div class="flex w-full border-b-2 border-gray-500 items-center">
                 <h1 class="text-2xl w-3/5 tracking-tight text-yellow-100 p-3">
                     {$t.scenarioUpload.pageNm}
@@ -580,14 +580,14 @@
             </div>
             <div>
                 <div class="p-3">
-                    <div class="w-full bg-gray-200 p-3 rounded-lg">
-                        <div class="flex justify-center">
+                    <div class="q-bar">
                             <select
                                 on:change={() => (currentPage = 1)}
                                 bind:value={selCddesc}
-                                class="w-2/12 bg-white hover:bg-gray-100 text-gray-800 font-semibold py-2 px-4 border border-gray-400 rounded-l shadow"
+                                aria-label="이행명"
+                                class="q-select"
                             >
-                                <option value="">이행명</option>
+                                <option value="">이행명 전체</option>
                                 {#each statusData as statusDataItem}
                                     <option value={statusDataItem.desc}
                                         >{statusDataItem.desc}</option
@@ -597,9 +597,10 @@
                             <select
                                 on:change={() => (currentPage = 1)}
                                 bind:value={selDate}
-                                class="w-2/12 bg-white hover:bg-gray-100 text-gray-800 font-semibold py-2 px-4 border border-gray-400 shadow"
+                                aria-label="수행일자"
+                                class="q-select"
                             >
-                                <option value="">수행일자</option>
+                                <option value="">수행일자 전체</option>
                                 {#each [...new Set(statusData.map((item) => item.enddt))]
                                     .sort()
                                     .reverse() as date}
@@ -608,28 +609,29 @@
                             </select>
 
                             <button
-                                class="bg-white hover:bg-gray-100 text-gray-800 font-semibold mr-2 py-2 px-4 border border-gray-400 rounded-r shadow"
+                                class="q-submit"
                                 on:click={() => searchScenarioData()}
                                 >{$t.com.btn.search}</button
                             >
+                            <div class="q-actions">
                             <button
-                                class="bg-white hover:bg-gray-100 text-gray-800 font-semibold mx-2 py-2 px-4 border border-gray-400 rounded shadow"
+                                class="q-btn"
                                 on:click={() => addScenarioData()}
                                 >{$t.com.btn.scenarioAdd}</button
                             >
                             <button
-                                class="bg-white hover:bg-gray-100 text-gray-800 font-semibold mx-2 py-2 px-4 border border-gray-400 rounded shadow"
+                                class="q-btn"
                                 on:click={() => deleteScenarioData()}
                                 >{$t.com.btn.delete}</button
                             >
                             <button
-                                class="bg-white hover:bg-gray-100 text-gray-800 font-semibold mx-2 py-2 px-4 border border-gray-400 rounded shadow"
+                                class="q-btn"
                                 on:click={() => saveScenarioData()}
                                 >{$t.com.btn.save}</button
                             >
                             <!-- 파일 업로드 버튼 -->
                             <button
-                                class="bg-white hover:bg-gray-100 text-gray-800 font-semibold mx-2 py-2 px-4 border border-gray-400 rounded shadow"
+                                class="q-btn"
                                 on:click={excelDownload}>엑셀 다운로드</button
                             >
                             <!-- 숨겨진 파일 업로드 input -->
@@ -642,17 +644,17 @@
                             />
                             <!-- 파일 업로드 버튼 -->
                             <button
-                                class="bg-white hover:bg-gray-100 text-gray-800 font-semibold mx-2 py-2 px-4 border border-gray-400 rounded shadow"
+                                class="q-btn"
                                 on:click={triggerFileUpload}
                                 >{$t.com.btn.excelUpload}</button
                             >
+                            </div>
                         </div>
-                    </div>
                 </div>
             </div>
 
             <div
-                class="w-full overflow-auto bg-gray-700 px-3 rounded-lg max-h-[calc(100vh-310px)]"
+                class="fit-body w-full overflow-auto bg-gray-700 px-3 rounded-lg"
             >
                 <table
                     class="w-full text-md text-nowrap bg-gray-800 text-white shadow-md rounded mb-4"

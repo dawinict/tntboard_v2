@@ -29,8 +29,8 @@
   });
 </script>
 
-<div class="mx-auto w-11/12 p-3">
-  <section class="rounded-lg bg-gray-700">
+<div class="fit-page mx-auto w-11/12 p-3">
+  <section class="fit-card rounded-lg bg-gray-700">
     <header class="border-b-2 border-gray-500 p-3">
       <h1 class="text-2xl tracking-tight text-yellow-100">공통 코드 연동 컴포넌트 예제</h1>
       <p class="mt-1 text-sm text-gray-300">
@@ -42,7 +42,7 @@
       <p class="m-3 rounded bg-red-100 p-3 text-red-800" role="alert">{errorMessage}</p>
     {/if}
 
-    <div class="grid gap-4 p-3 lg:grid-cols-2">
+    <div class="fit-panes grid gap-4 p-3 lg:grid-cols-2">
       <section class="space-y-4 rounded bg-gray-100 p-4 text-gray-800">
         <h2 class="text-lg font-semibold">컴포넌트 미리보기</h2>
         <CommonCodeCascade
@@ -116,7 +116,7 @@
 
 <style>
   .example-cell {
-    border: 1px solid #d1d5db;
+    border: 1px solid rgb(var(--c-line));
     padding: 0.5rem;
     vertical-align: middle;
   }

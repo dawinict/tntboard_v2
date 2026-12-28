@@ -7,10 +7,12 @@
   // =============================================================
   import { onDestroy, onMount } from "svelte";
   import { rooturl, userid } from "../aqtstore";
-  import { validateArg } from "./execScriptRules.js";
+  import { isSecret, quoteArg, validateArg } from "./execScriptRules.js";
+  import "./components/batchChain.css";
+  import "./components/execScript.css";
 
-  type Script = { id: number; shell_nm: string; path: string; script_desc: string };
-  type BlockParam = { id: number; type: string; sortOrd: number; editable: boolean; expand: boolean; value: string; missing: boolean };
+  type Script = { id: number; shell_nm: string; path: string; script_desc: string; file: string };
+  type BlockParam = { id: number; type: string; sortOrd: number; editable: boolean; expand: boolean; value: string; common: boolean; only: boolean; missing: boolean };
   type Block = { key: string; label: string; params: BlockParam[] };
   type Run = {
     blockKey: string;
@@ -28,6 +30,7 @@
   let blocks: Block[] = [];
   let edits: Record<string, Record<number, string>> = {}; // 블록 → 파라메터ID → 화면에서 고친 값
   let checked = new Set<string>();
+  let opened = new Set<string>(); // '자세히'로 실행경로·파라메터를 펼친 블록
   let errorMessage = "";
   let loading = false;
 
@@ -36,7 +39,9 @@
   let running = false;
   let streams: EventSource[] = [];
 
-  const valueOf = (block: Block, param: BlockParam) => (param.editable ? edits[block.key]?.[param.id] ?? param.value : param.value);
+  // $: 로 두어야 값을 고칠 때마다 아래 problems 와 실행 버튼이 다시 계산됨
+  let valueOf: (block: Block, param: BlockParam) => string;
+  $: valueOf = (block, param) => (param.editable ? edits[block.key]?.[param.id] ?? param.value : param.value);
 
   // 블록별 실행 불가 사유 (값 미등록 · 수정값 오류)
   $: problems = Object.fromEntries(
@@ -55,6 +60,19 @@
   ) as Record<string, string[]>;
   $: runnableChecked = blocks.filter((b) => checked.has(b.key) && !problems[b.key]?.length);
   $: allChecked = blocks.length > 0 && blocks.every((b) => checked.has(b.key));
+
+  // 블록별 실제 실행 명령어 조각. 순서·따옴표는 서버(execRunner.js)와 같고, 값이 없거나 쓸 수 없으면 text 가 빈 값
+  $: commands = Object.fromEntries(
+    blocks.map((block) => [
+      block.key,
+      block.params.map((param) => {
+        const value = valueOf(block, param);
+        const arg = param.editable ? validateArg(value, param.type) : { error: param.missing ? "값 없음" : "", value };
+        if (arg.error) return { type: param.type, text: "", error: arg.value ? "값 오류" : "값 없음" };
+        return { type: param.type, text: quoteArg(isSecret(param.type) ? "●●●●●●" : arg.value), error: "" };
+      }),
+    ]),
+  );
 
   async function request<T>(url: string, init?: RequestInit): Promise<T> {
     const response = await fetch(`${$rooturl}/execscript${url}`, init);
@@ -81,6 +99,7 @@
     script = null;
     edits = {};
     checked = new Set();
+    opened = new Set();
     if (!scriptId) return;
     loading = true;
     try {
@@ -102,6 +121,10 @@
   function toggle(key: string) {
     checked.has(key) ? checked.delete(key) : checked.add(key);
     checked = checked;
+  }
+  function toggleDetail(key: string) {
+    opened.has(key) ? opened.delete(key) : opened.add(key);
+    opened = opened;
   }
   function toggleAll() {
     checked = allChecked ? new Set() : new Set(blocks.map((b) => b.key));
@@ -173,6 +196,15 @@
     }
   }
 
+  // 화면에 보이는 실행 명령어와 같은 글 (비밀번호 같은 값은 가려져 있음)
+  const commandText = (block: Block) => [script?.file, ...commands[block.key].map((arg) => arg.text)].join(" ");
+
+  function executeOne(block: Block) {
+    const name = block.key === "-" ? "" : ` (${block.key})`;
+    if (!confirm(`${script?.shell_nm}${name} 을(를) 실행할까요?\n\n${commandText(block)}`)) return;
+    execute([block]);
+  }
+
   function executeAll() {
     const skipped = blocks.filter((b) => checked.has(b.key) && problems[b.key]?.length).length;
     if (!runnableChecked.length) return;
@@ -183,143 +215,132 @@
 
   const STATUS_TEXT = { WAIT: "대기", RUNNING: "실행 중", SUCCESS: "성공", FAIL: "실패" };
   const STATUS_CLASS = {
-    WAIT: "bg-gray-600 text-gray-200",
-    RUNNING: "bg-sky-700 text-white",
-    SUCCESS: "bg-emerald-700 text-white",
-    FAIL: "bg-red-700 text-white",
+    WAIT: "",
+    RUNNING: "is-running",
+    SUCCESS: "is-success",
+    FAIL: "is-fail",
   };
 
   onMount(loadScripts);
   onDestroy(() => streams.forEach((s) => s.close()));
 </script>
 
-<section class="mx-auto flex h-[calc(100dvh-4.25rem)] w-[96%] max-w-5xl flex-col gap-2 py-2 text-gray-100">
+<section class="bc-page ex-page is-compact">
   <!-- 조회조건: 실행명령 -->
-  <div class="flex flex-none flex-wrap items-center gap-3 rounded-lg border border-gray-600 bg-gray-800 px-4 py-3">
-    <label class="flex items-center gap-3 text-lg font-semibold">실행명령
-      <select class="h-9 w-72 rounded-md border border-gray-500 bg-gray-700 px-2 text-base font-normal text-gray-100" bind:value={scriptId} on:change={loadBlocks}>
+  <div class="ex-command">
+    <h1 class="bc-title">스크립트 실행</h1>
+    <label>실행명령
+      <select class="bc-select" bind:value={scriptId} on:change={loadBlocks}>
         {#if !scripts.length}<option value="">등록된 실행명령이 없습니다</option>{/if}
         {#each scripts as item}<option value={item.id}>{item.shell_nm}</option>{/each}
       </select>
     </label>
-    {#if script}<span class="text-sm text-gray-400">{script.script_desc}</span>{/if}
-    <div class="ml-auto flex items-center gap-2">
-      {#if runs.length}<button class="btn" on:click={() => (showRuns = true)}>실행 결과 보기</button>{/if}
-      <button class="btn-primary h-9 !py-0 text-sm" on:click={executeAll} disabled={running || !runnableChecked.length}>
+    {#if script}<span class="ex-desc">{script.script_desc}</span>{/if}
+    <div class="ex-command-actions">
+      {#if runs.length}<button class="ex-btn" on:click={() => (showRuns = true)}>실행 결과 보기</button>{/if}
+      <button class="ex-btn is-primary" on:click={executeAll} disabled={running || !runnableChecked.length}>
         전체실행{runnableChecked.length ? ` (${runnableChecked.length})` : ""}
       </button>
     </div>
   </div>
 
-  {#if errorMessage}
-    <p class="flex-none rounded border border-red-500 bg-red-950/40 px-3 py-2 text-sm text-red-200" role="alert">{errorMessage}</p>
-  {/if}
+  {#if errorMessage}<p class="ex-alert is-error" role="alert">{errorMessage}</p>{/if}
 
   {#if blocks.length > 1}
-    <label class="flex flex-none items-center gap-2 px-1 text-sm text-gray-300">
-      <input type="checkbox" class="h-4 w-4" checked={allChecked} on:change={toggleAll} /> 전체 선택 ({checked.size} / {blocks.length})
-    </label>
+    <div class="ex-all">
+      <label><input type="checkbox" checked={allChecked} on:change={toggleAll} /> 전체 선택 ({checked.size} / {blocks.length})</label>
+      <span>실제 실행 명령어</span>
+    </div>
   {/if}
 
   <!-- 실행부 -->
-  <div class="min-h-0 flex-1 space-y-3 overflow-auto rounded-lg border border-gray-600 bg-gray-900 p-3">
+  <div class="ex-blocks">
     {#if loading}
-      <p class="py-10 text-center text-gray-400">조회 중입니다.</p>
+      <p class="bc-empty">조회 중입니다.</p>
     {:else if script && !blocks.length}
-      <p class="py-10 text-center text-gray-400">실행 블록이 없습니다. ($ 파라메터의 공통코드 항목이 없습니다)</p>
+      <p class="bc-empty">실행 블록이 없습니다. ($ 파라메터의 공통코드 항목이 없습니다)</p>
     {/if}
     {#each blocks as block (block.key)}
       {@const issues = problems[block.key] ?? []}
-      <div class="flex items-stretch gap-3 rounded-lg border {checked.has(block.key) ? 'border-sky-600' : 'border-gray-600'} bg-gray-800 p-3">
-        <label class="flex items-center px-1" title="전체실행 대상">
-          <input type="checkbox" class="h-5 w-5" checked={checked.has(block.key)} on:change={() => toggle(block.key)} aria-label="{block.key} 블록 선택" />
+      <div class="ex-block" class:is-checked={checked.has(block.key)}>
+        <label class="ex-block-check" title="전체실행 대상">
+          <input type="checkbox" checked={checked.has(block.key)} on:change={() => toggle(block.key)} aria-label="{block.key} 블록 선택" />
         </label>
-        <div class="min-w-0 flex-1 space-y-1.5">
-          <div class="text-xs text-gray-400">
-            Execute path : <span class="font-mono text-gray-200">{script?.path}</span><br />
-            Execute script : <span class="font-mono text-gray-200">{script?.shell_nm}</span>
-            {#if block.key !== "-"}<span class="ml-2 rounded bg-gray-700 px-1.5 text-gray-200">{block.key}{block.label && block.label !== block.key ? ` · ${block.label}` : ""}</span>{/if}
-          </div>
-          {#each block.params as param, i (param.id)}
-            <label class="flex items-center gap-2 text-sm">
-              <span class="w-36 shrink-0 text-gray-400">Param {i + 1} <span class="font-mono text-xs">({param.type})</span> :</span>
-              {#if param.editable}
-                <input
-                  class="h-8 min-w-0 flex-1 rounded border bg-white px-2 font-mono text-gray-900 {validateArg(valueOf(block, param)).error ? 'border-red-500' : 'border-gray-400'}"
-                  value={valueOf(block, param)}
-                  maxlength="500"
-                  on:input={(e) => setEdit(block, param, e.currentTarget.value)}
-                />
-              {:else}
-                <input
-                  class="h-8 min-w-0 flex-1 cursor-not-allowed rounded border px-2 font-mono {param.missing ? 'border-red-500 bg-red-950/40 text-red-200' : 'border-gray-500 bg-gray-500 text-gray-900'}"
-                  value={param.missing ? "값 미등록" : param.value}
-                  disabled
-                />
-              {/if}
-            </label>
-          {/each}
-          {#if issues.length}<p class="text-xs text-red-300">실행할 수 없습니다: {issues.join(", ")} (관리자 › 스크립트 실행 관리에서 등록)</p>{/if}
+        <div class="ex-block-head">
+          {#if block.key !== "-"}<strong class="ex-block-name">{block.key}{block.label && block.label !== block.key ? ` · ${block.label}` : ""}</strong>{/if}
+          <button class="ex-btn is-small is-soft" on:click={() => toggleDetail(block.key)} aria-expanded={opened.has(block.key)} aria-controls="detail-{block.key}">
+            {opened.has(block.key) ? "자세히 ▲" : "자세히 ▼"}
+          </button>
         </div>
-        <button
-          class="w-24 shrink-0 rounded-md bg-blue-600 text-lg font-semibold text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-40"
-          disabled={running || issues.length > 0}
-          on:click={() => execute([block])}
-        >실행</button>
+        <code class="ex-command-line" aria-label="실제 실행 명령어">{script?.file}{#each commands[block.key] as arg}{" "}{#if arg.error}<mark>[{arg.type} {arg.error}]</mark>{:else}{arg.text}{/if}{/each}</code>
+        <button class="ex-btn is-primary is-run" disabled={running || issues.length > 0} title={issues.join(", ")} on:click={() => executeOne(block)}>실행</button>
+        {#if opened.has(block.key)}
+          <div class="ex-block-detail" id="detail-{block.key}">
+            <p class="ex-block-path">
+              <span>Execute path : <b>{script?.path}</b></span>
+              <span>Execute script : <b>{script?.shell_nm}</b></span>
+            </p>
+            {#each block.params as param, i (param.id)}
+              <!-- 칸 너비는 등록된 값 길이에 맞춤 (입력하는 동안 칸이 움직이지 않도록 고친 값은 쓰지 않음) -->
+              <label class="ex-param" style="--len: {Math.max(param.value.length || 30, 14)}">
+                <span>Param {i + 1} <small>({param.type}{param.only ? " · 전용" : param.common ? " · 공통" : ""})</small></span>
+                {#if param.editable}
+                  <input
+                    class="ex-input is-mono"
+                    class:is-invalid={validateArg(valueOf(block, param)).error}
+                    value={valueOf(block, param)}
+                    title={valueOf(block, param)}
+                    maxlength="500"
+                    on:input={(e) => setEdit(block, param, e.currentTarget.value)}
+                  />
+                {:else}
+                  <input class="ex-input is-mono" class:is-invalid={param.missing} value={param.missing ? "값 미등록" : param.value} disabled />
+                {/if}
+              </label>
+            {/each}
+            {#if issues.length}<p class="ex-err">실행할 수 없습니다: {issues.join(", ")}{block.params.some((p) => !p.editable && p.missing) ? " (관리자 › 스크립트 실행 관리에서 등록)" : ""}</p>{/if}
+          </div>
+        {/if}
       </div>
     {/each}
   </div>
-</section>
 
-<!-- 실행 결과 팝업 -->
-{#if showRuns}
-  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div class="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4" on:click|self={() => (showRuns = false)}>
-    <div class="flex max-h-[90vh] w-full max-w-5xl flex-col rounded-lg border border-gray-600 bg-gray-800 text-gray-100 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="run-title">
-      <header class="flex flex-none items-center justify-between border-b border-gray-600 px-4 py-3">
-        <h2 id="run-title" class="font-semibold">
-          실행 결과 · {script?.shell_nm}
-          <span class="ml-2 text-sm font-normal text-gray-400">
-            {runs.filter((r) => r.status === "SUCCESS").length} 성공 / {runs.filter((r) => r.status === "FAIL").length} 실패 / {runs.length} 건
-            {#if running}· 실행 중…{/if}
-          </span>
-        </h2>
-        <button class="px-2 text-xl leading-none text-gray-400 hover:text-white" on:click={() => (showRuns = false)} aria-label="닫기">×</button>
-      </header>
-      <div class="min-h-0 flex-1 space-y-3 overflow-auto p-4">
-        {#each runs as run}
-          <div class="rounded border border-gray-600">
-            <div class="flex flex-wrap items-center gap-2 border-b border-gray-600 bg-gray-700/60 px-3 py-1.5 text-sm">
-              <span class="rounded px-2 py-0.5 text-xs {STATUS_CLASS[run.status]}">{STATUS_TEXT[run.status]}</span>
-              {#if run.blockKey !== "-"}<span class="font-semibold">{run.blockKey}</span>{/if}
-              {#if run.exitCode !== null}<span class="text-xs text-gray-300">exit {run.exitCode}</span>{/if}
-              {#if run.runId}<span class="text-xs text-gray-400">실행 ID {run.runId}</span>{/if}
-              {#if run.command}<span class="w-full break-all font-mono text-xs text-gray-400">$ {run.command}</span>{/if}
+  <!-- 실행 결과 팝업 -->
+  {#if showRuns}
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+    <div class="pop-overlay" on:click|self={() => (showRuns = false)}>
+      <div class="pop is-wide" role="dialog" aria-modal="true" aria-labelledby="run-title">
+        <header>
+          <h2 id="run-title">
+            실행 결과 · {script?.shell_nm}
+            <small>
+              {runs.filter((r) => r.status === "SUCCESS").length} 성공 / {runs.filter((r) => r.status === "FAIL").length} 실패 / {runs.length} 건
+              {#if running}· 실행 중…{/if}
+            </small>
+          </h2>
+          <button class="pop-close" on:click={() => (showRuns = false)} aria-label="닫기">×</button>
+        </header>
+        <div class="pop-body">
+          {#each runs as run}
+            <div class="ex-run">
+              <div class="ex-run-head">
+                <span class="ex-status {STATUS_CLASS[run.status]}">{STATUS_TEXT[run.status]}</span>
+                {#if run.blockKey !== "-"}<strong>{run.blockKey}</strong>{/if}
+                {#if run.exitCode !== null}<span>exit {run.exitCode}</span>{/if}
+                {#if run.runId}<span>실행 ID {run.runId}</span>{/if}
+                {#if run.command}<code>$ {run.command}</code>{/if}
+              </div>
+              {#if run.message}<p class="ex-err">{run.message}</p>{/if}
+              {#if run.output || run.status === "RUNNING"}
+                <pre class="ex-output">{screenText(run.output)}{#if run.status === "RUNNING"}<span class="animate-pulse">▌</span>{/if}</pre>
+              {/if}
             </div>
-            {#if run.message}<p class="px-3 py-1.5 text-sm text-red-300">{run.message}</p>{/if}
-            {#if run.output || run.status === "RUNNING"}
-              <pre class="max-h-72 overflow-auto whitespace-pre-wrap break-all bg-black px-3 py-2 font-mono text-xs text-gray-100">{screenText(run.output)}{#if run.status === "RUNNING"}<span class="animate-pulse">▌</span>{/if}</pre>
-            {/if}
-          </div>
-        {/each}
+          {/each}
+        </div>
+        <footer>
+          <button class="pop-btn" on:click={() => (showRuns = false)}>{running ? "닫기 (실행은 계속됨)" : "닫기"}</button>
+        </footer>
       </div>
-      <footer class="flex flex-none justify-end border-t border-gray-600 px-4 py-3">
-        <button class="btn" on:click={() => (showRuns = false)}>{running ? "닫기 (실행은 계속됨)" : "닫기"}</button>
-      </footer>
     </div>
-  </div>
-{/if}
-
-<style>
-  .btn {
-    height: 2.25rem;
-    border: 1px solid #6b7280;
-    border-radius: 0.375rem;
-    background: #374151;
-    padding: 0 0.75rem;
-    font-size: 0.875rem;
-  }
-  .btn:hover {
-    border-color: #38bdf8;
-  }
-</style>
+  {/if}
+</section>

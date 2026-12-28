@@ -1,7 +1,8 @@
 <script lang="ts">
   import Chart from "chart.js/auto";
   import ChartDataLabels from "chartjs-plugin-datalabels";
-  import { onMount, createEventDispatcher } from "svelte";
+  import { onMount, onDestroy, createEventDispatcher } from "svelte";
+  import { theme, themeColor } from "../theme";
   import { rooturl, intlMs } from "../aqtstore";
   import { get } from "svelte/store";
   let { item, getscenariodetaildata, sts } = $props();
@@ -18,15 +19,17 @@
   const centerTextPlugin = {
     id: "centerText",
     beforeDraw(chart) {
-      const { width, height, ctx } = chart;
+      const { ctx } = chart;
+      const arc = chart.getDatasetMeta(0)?.data?.[0];
+      if (!arc?.innerRadius) return;
       ctx.restore();
-      const fontSize = 2;
-      ctx.font = `${fontSize}em sans-serif`;
-      ctx.fillStyle = "#ffffff";
-      ctx.textBaseline = "middle";
+      // 반원 안쪽 크기에 맞춘 글자 크기
+      ctx.font = `700 ${Math.max(14, Math.min(31, arc.innerRadius * 0.4))}px ${Chart.defaults.font.family}`;
+      ctx.fillStyle = themeColor("ink");
+      ctx.textBaseline = "bottom";
       ctx.textAlign = "center";
       // 중앙에 총합 표시
-      ctx.fillText(` ${totalSum}%`, width / 2, height - 50);
+      ctx.fillText(`${totalSum}%`, arc.x, arc.y);
       ctx.save();
     },
   };
@@ -44,9 +47,9 @@
           circumference: 180, // 도넛 반 자르기
           rotation: 270,
           backgroundColor: [
-            "#ff6384",
-            "#3cba9f",
-            "#b604ce",
+            "#f0626f",
+            "#2ea97d",
+            "#8b6cf0",
             "#e8c3b9",
             //   'rgba(153, 102, 255, 0.2)',
             //   'rgba(255, 159, 64, 0.2)',
@@ -67,7 +70,11 @@
 
     options: {
       responsive: true,
-      maintainAspectRatio: true,
+      maintainAspectRatio: false, // 칸 크기에 맞춤
+      // 칸이 아주 낮으면 범례를 숨겨 그래프 자리를 확보
+      onResize: (chart, size) => {
+        chart.options.plugins.legend.display = size.height >= 95;
+      },
 
       // aspectRatio: 1, // 차트를 정사각형으로 유지
       plugins: {
@@ -76,7 +83,7 @@
           anchor: "center", // 라벨 위치 조정
           align: "center", // 라벨 정렬
           font: {
-            size: 25, // 폰트 크기
+            size: ({ chart }) => Math.max(12, Math.min(23, chart.height / 10)), // 폰트 크기
           },
           formatter: function (v, ctx) {
             let num = parseFloat(v); // 안전하게 숫자로 변환
@@ -88,14 +95,15 @@
         },
         legend: {
           display: true, // 범례 표시 여부
-          labels: { color: "#fff", boxWidth: 14 },
+          labels: { color: () => themeColor("ink2"), boxWidth: 14 },
         },
         title: {
           display: true,
           // text: '타이틀 임시',
           text: "", // 동적으로 생성된 제목 사용
-          font: { size: 20 },
-          color: "white",
+          font: ({ chart }) => ({ size: Math.max(14, Math.min(18, chart.height / 12)) }),
+          padding: 4,
+          color: () => themeColor("ink"),
         },
       },
     },
@@ -138,6 +146,8 @@
     if (transformboardScenario.ok) return await transformboardScenario.json();
     else throw new Error(transformboardScenario.statusText);
   }
+  // 다크·라이트 모드를 바꾸면 차트 글자와 눈금 색도 다시 그림
+  onDestroy(theme.subscribe(() => chartx?.update("none")));
   onMount(async () => {
     ctx = chartCanvas.getContext("2d");
     chartx = new Chart(ctx, config);
@@ -227,8 +237,8 @@
   }
 </script>
 
-<canvas bind:this={chartCanvas} id="myChart"></canvas>
-<div class="flex w-full">
+<div class="fit-donut-chart"><canvas bind:this={chartCanvas} id="myChart"></canvas></div>
+<div class="fit-donut-stats flex w-full">
   <!-- <span class="w-1/4 text-center -mt-5 item">
       Task  <br>
       100  
@@ -247,7 +257,7 @@
     </span> -->
 
   {#each statusData as { label, count, flag, mid }}
-    <span class="w-1/3 text-center -mt-5 item mb-1 testCol text-xs">
+    <span class="text-center item testCol text-xs">
       <div
         class={flag === 99 ? "" : "cursor-pointer"}
         on:click={() => {
@@ -255,8 +265,7 @@
         }}
       >
         {label} <br />
-        {count}<br />
-        {selflag}
+        {count}
       </div>
       {#if label === "Task"}
         <button
@@ -304,14 +313,15 @@
 
 <style>
   .item {
-    width: 25%;
+    flex: 1 1 0;
+    min-width: 0;
     text-align: center;
-    margin-top: -1.25rem; /* mt-5 */
-    border: 1px solid #ccc; /* border 추가 */
-    padding: 0.5rem; /* padding 추가 */
+    white-space: nowrap;
+    border: 1px solid rgb(var(--c-line)); /* border 추가 */
+    padding: 4px 2px;
   }
 
   .testCol {
-    color: aliceblue;
+    color: rgb(var(--c-ink2));
   }
 </style>

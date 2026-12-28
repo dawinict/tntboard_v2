@@ -169,42 +169,42 @@
 
 {#if open}
   <div
-    class="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/70 p-4"
+    class="pop-overlay"
     role="presentation"
     on:click={(event) => {
       if (event.target === event.currentTarget) close();
     }}
   >
     <section
-      class="flex h-[75vh] max-h-[90vh] w-full max-w-7xl flex-col overflow-hidden rounded-lg bg-white text-gray-900 shadow-2xl"
+      class="pop is-full h-[80vh]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="source-file-content-title"
     >
-      <header class="flex shrink-0 items-center justify-between gap-4 border-b border-gray-300 p-4">
-        <h2 id="source-file-content-title" class="min-w-0 break-all text-xl font-semibold">
+      <header>
+        <h2 id="source-file-content-title">
           {fileName} ({fileExt})
         </h2>
         <button
           type="button"
-          class="shrink-0 rounded border border-gray-400 px-4 py-2 hover:bg-gray-100"
+          class="pop-close"
+          aria-label="닫기"
           on:click={close}
-        >닫기</button>
+        >×</button>
       </header>
-      <div class="flex min-h-0 flex-1 flex-col p-4">
+      <div class="pop-body is-source">
         {#if loading}
-          <p class="p-8 text-center text-gray-600">파일 내용을 조회하고 있습니다...</p>
+          <p class="pop-none">파일 내용을 조회하고 있습니다...</p>
         {:else if errorMessage}
-          <p class="p-8 text-center text-red-700" role="alert">{errorMessage}</p>
+          <p class="pop-none is-error" role="alert">{errorMessage}</p>
         {:else if fileContent === null}
-          <p class="p-8 text-center text-gray-600">저장된 파일 내용이 없습니다.</p>
+          <p class="pop-none">저장된 파일 내용이 없습니다.</p>
         {:else}
-          <div class="mb-3 flex shrink-0 flex-wrap items-center gap-2">
-            <label for="source-file-search" class="shrink-0 text-sm font-medium">검색</label>
+          <div class="pop-find">
+            <label for="source-file-search" class="sr-only">검색</label>
             <input
               id="source-file-search"
               type="search"
-              class="min-w-0 flex-1 rounded border border-gray-400 px-3 py-2 text-gray-900"
               placeholder="파일 내용 검색"
               bind:value={searchQuery}
               on:input={handleSearchInput}
@@ -223,14 +223,14 @@
               {/if}
               <button
                 type="button"
-                class="rounded border border-gray-400 px-2 py-1 hover:bg-gray-100 disabled:opacity-40"
+                class="pop-btn is-small"
                 aria-label="이전 검색 결과"
                 disabled={!searchMatches.length}
                 on:click={() => selectMatch(activeMatchIndex - 1)}
               >이전</button>
               <button
                 type="button"
-                class="rounded border border-gray-400 px-2 py-1 hover:bg-gray-100 disabled:opacity-40"
+                class="pop-btn is-small"
                 aria-label="다음 검색 결과"
                 disabled={!searchMatches.length}
                 on:click={() => selectMatch(activeMatchIndex + 1)}
@@ -240,7 +240,7 @@
           <div class={`flex min-h-0 flex-1 gap-3 ${searchQuery ? "flex-col md:flex-row" : ""}`}>
             <div
               bind:this={contentElement}
-              class="min-h-0 min-w-0 flex-1 overflow-auto rounded bg-gray-950 p-4 font-mono text-sm text-gray-100"
+              class="min-h-0 min-w-0 flex-1 overflow-auto rounded-2xl bg-gray-950 p-4 font-mono text-sm text-gray-100"
             >
               {#each sourceLines as line, i}
                 <div
@@ -260,10 +260,10 @@
             </div>
             {#if searchQuery}
               <aside
-                class="flex max-h-40 w-full shrink-0 flex-col overflow-hidden rounded border border-gray-300 bg-white text-gray-900 md:max-h-none md:w-72"
+                class="flex max-h-40 w-full shrink-0 flex-col overflow-hidden rounded-2xl bg-gray-950 text-gray-900 md:max-h-none md:w-72"
                 aria-label="검색 결과 목록"
               >
-                <h3 class="flex shrink-0 items-center justify-between border-b border-gray-300 px-3 py-2 text-sm font-semibold">
+                <h3 class="flex shrink-0 items-center justify-between px-4 py-3 text-sm font-semibold">
                   <span>검색 결과</span>
                   <span>{searchMatches.length}건 · {matchingLines.length}줄</span>
                 </h3>

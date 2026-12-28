@@ -3,6 +3,7 @@
   import ChartDataLabels from "chartjs-plugin-datalabels";
   import { onMount, onDestroy } from "svelte";
   import { rooturl, intlMs, t } from "../aqtstore";
+  import { theme, themeColor } from "../theme";
   // 플러그인 등록
   Chart.register(ChartDataLabels);
 
@@ -10,27 +11,34 @@
   let ctx, chartx, chartCanvas;
   let setConfig = false;
 
+  // 막대 위 숫자 크기. 좁은 차트(휴대폰)는 막대가 가늘어 옆 숫자와 겹치므로 작게 고정
+  function barLabelSize(chart) {
+    if (chart.width < 400) return 12;
+    return Math.max(12, Math.min(18, chart.height / 14));
+  }
+
   let config = {
     type: "bar",
     data: {
       datasets: [
         {
           label: $t.bar.label1, // 첫 번째 데이터셋
-          backgroundColor: ["#4427ee"], // 색상
+          backgroundColor: ["#3182f6"], // 색상
           // backgroundColor: ["#4427eea3"], // 색상
-          borderRadius: 10,
+          borderRadius: 6,
         },
         {
           label: $t.bar.label2, // 두 번째 데이터셋
           // data: [7, 11, 5, 8, 3],
-          backgroundColor: ["#ff6384"],
+          backgroundColor: ["#f0626f"],
           // backgroundColor: ["#ff6384a3"],
           // borderColor: 'rgba(54, 162, 235, 1)',
-          borderRadius: 10,
+          borderRadius: 6,
         },
       ],
     },
     options: {
+      maintainAspectRatio: false, // 부모 칸 크기에 맞춤 (홈 화면을 스크롤 없이 보이게)
       interaction: {
       mode: "index" ,
       intersect: false,
@@ -39,21 +47,21 @@
         x: {
           // stacked: true  // x축에 대해 스택되도록 설정
           ticks: {
-            color: "white", // X축 레이블 글씨 색상 설정
+            color: () => themeColor("ink3"), // X축 레이블 글씨 색상 설정
           },
           grid: {
             display: true, // 그리드 표시 여부
-            color: "gray", // 그리드 색상
+            color: () => themeColor("line"), // 그리드 색상
           },
         },
         y: {
           // stacked: true  // y축에 대해 스택되도록 설정
           ticks: {
-            color: "white", // X축 레이블 글씨 색상 설정
+            color: () => themeColor("ink3"), // X축 레이블 글씨 색상 설정
           },
           grid: {
             display: true, // 그리드 표시 여부
-            color: "gray", // 그리드 색상
+            color: () => themeColor("line"), // 그리드 색상
           },
         },
       },
@@ -61,7 +69,7 @@
         datalabels: {
           color: ["white"], // 텍스트 색상
           // color: 'white', // 텍스트 색상
-          font: { size: 18 },
+          font: (ctx) => ({ size: barLabelSize(ctx.chart) }),
           // formatter: function(v, ctx) {return v.toLocaleString() }
           formatter: function (v, ctx) {
             let num = parseFloat(v); // 안전하게 숫자로 변환
@@ -74,12 +82,12 @@
         title: {
           display: true,
           text: "",
-          font: { size: 20, weight: "normal" },
-          color: "#fef9c3",
+          font: (ctx) => ({ size: Math.max(14, Math.min(18, ctx.chart.height / 14)), weight: "normal" }),
+          color: () => themeColor("ink"),
         },
         legend: {
           display: true, // 범례 표시 여부
-          labels: { color: "#fff" },
+          labels: { color: () => themeColor("ink2") },
           boxWidth: 14,
         },
       },
@@ -109,30 +117,30 @@
         if (config.data.datasets.length == 2) {
           config.data.datasets.push({
             label: $t.bar.label5, // 두 번째 데이터셋
-            backgroundColor: ["#b604ce"],
+            backgroundColor: ["#8b6cf0"],
             // borderWidth: 1,
-            borderRadius: 10,
+            borderRadius: 6,
           });
           config.data.datasets.push({
             label: $t.bar.label6, // 두 번째 데이터셋
-            backgroundColor: ["#3cba9f"],
+            backgroundColor: ["#2ea97d"],
             // borderWidth: 1,
-            borderRadius: 10,
+            borderRadius: 6,
           });
         }
       } else {
         if (config.data.datasets.length == 2) {
           config.data.datasets.push({
             label: $t.bar.label7, // 두 번째 데이터셋
-            backgroundColor: ["#b604ce"],
+            backgroundColor: ["#8b6cf0"],
             // borderWidth: 1,
-            borderRadius: 10,
+            borderRadius: 6,
           });
           config.data.datasets.push({
             label: $t.bar.label6, // 두 번째 데이터셋
-            backgroundColor: ["#3cba9f"],
+            backgroundColor: ["#2ea97d"],
             // borderWidth: 1,
-            borderRadius: 10,
+            borderRadius: 6,
           });
         }
       }
@@ -224,6 +232,8 @@
     chartDraw(rdata);
   }, $intlMs);
 
+  // 다크·라이트 모드를 바꾸면 차트 글자와 눈금 색도 다시 그림
+  onDestroy(theme.subscribe(() => chartx?.update("none")));
   onMount(async () => {
     ctx = chartCanvas.getContext("2d");
     chartx = new Chart(ctx, config);

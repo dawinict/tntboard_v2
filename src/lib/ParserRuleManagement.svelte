@@ -193,8 +193,8 @@
   onMount(loadPageData);
 </script>
 
-<div class="mx-auto w-11/12 p-3">
-  <section class="rounded-lg bg-gray-700">
+<div class="fit-page mx-auto w-11/12 p-3">
+  <section class="fit-card rounded-lg bg-gray-700">
     <header class="flex flex-wrap items-center justify-between gap-3 border-b-2 border-gray-500 p-3">
       <div>
         <h1 class="text-2xl tracking-tight text-yellow-100">코드 분석룰 관리</h1>
@@ -210,22 +210,20 @@
       <p class="mx-3 mt-3 rounded bg-green-100 p-3 text-green-800" role="status">{successMessage}</p>
     {/if}
 
-    <div class="grid gap-4 p-3 xl:grid-cols-[minmax(0,1.4fr)_minmax(380px,1fr)]">
-      <section class="min-w-0 rounded bg-gray-100 p-3 text-gray-800">
-        <div class="mb-3 flex flex-wrap items-end justify-between gap-3">
-          <h2 class="text-lg font-semibold">룰 목록</h2>
-          <label class="text-sm font-semibold">
-            검색어
-            <input
-              class="parser-input mt-1 min-w-56"
-              type="search"
-              bind:value={searchText}
-              placeholder="룰명, 키워드, 결과 타입"
-            />
-          </label>
+    <div class="fit-panes grid gap-4 p-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(380px,1fr)]">
+      <section class="fit-card min-w-0 rounded bg-gray-100 p-3 text-gray-800">
+        <h2 class="text-lg font-semibold">룰 목록</h2>
+        <div class="q-bar">
+          <input
+            class="q-search"
+            type="search"
+            aria-label="검색어"
+            bind:value={searchText}
+            placeholder="룰명, 키워드, 결과 타입 검색"
+          />
         </div>
 
-        <div class="overflow-auto">
+        <div class="fit-body">
           <table class="w-full border-collapse text-left text-sm">
             <thead class="sticky top-0 bg-gray-300">
               <tr>
@@ -345,42 +343,42 @@
 <style>
   .parser-input {
     min-height: 2.5rem;
-    border: 1px solid #9ca3af;
-    border-radius: 0.25rem;
-    background: #fff;
+    border: 1px solid transparent;
+    border-radius: 0.625rem;
+    background: rgb(var(--c-field));
     padding: 0.5rem 0.75rem;
-    color: #1f2937;
+    color: rgb(var(--c-ink));
   }
 
   .parser-button,
   .parser-action {
     min-height: 2.25rem;
-    border: 1px solid #9ca3af;
-    border-radius: 0.25rem;
-    background: #fff;
+    border: 1px solid transparent;
+    border-radius: 0.625rem;
+    background: rgb(var(--c-button));
     padding: 0.375rem 0.75rem;
-    color: #1f2937;
+    color: rgb(var(--c-ink));
     font-weight: 600;
   }
 
   .parser-button:hover:not(:disabled),
   .parser-action:hover {
-    background: #f3f4f6;
+    background: rgb(var(--c-button-hover));
   }
 
   .parser-button.primary {
-    border-color: #2563eb;
-    background: #2563eb;
+    border-color: #3182f6;
+    background: #3182f6;
     color: #fff;
   }
 
   .parser-button.primary:hover:not(:disabled) {
-    background: #1d4ed8;
+    background: #2272eb;
   }
 
   .parser-button.secondary {
-    background: #6b7280;
-    color: #fff;
+    background: rgb(var(--c-button));
+    color: rgb(var(--c-ink));
   }
 
   .parser-button:disabled {
@@ -394,7 +392,7 @@
   }
 
   .parser-cell {
-    border: 1px solid #d1d5db;
+    border: 1px solid rgb(var(--c-line));
     padding: 0.5rem;
     vertical-align: middle;
   }

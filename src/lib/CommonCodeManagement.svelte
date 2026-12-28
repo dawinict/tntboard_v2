@@ -165,8 +165,8 @@
   onMount(loadCodes);
 </script>
 
-<div class="mx-auto w-10/12 p-3">
-  <section class="rounded-lg bg-gray-700">
+<div class="fit-page mx-auto w-10/12 p-3">
+  <section class="fit-card rounded-lg bg-gray-700">
     <header class="flex items-center justify-between border-b-2 border-gray-500 p-3">
       <h1 class="text-2xl tracking-tight text-yellow-100">공통 코드 관리</h1>
       <div class="flex gap-2">
@@ -185,8 +185,8 @@
       <p class="mx-3 mt-3 rounded bg-red-100 p-3 text-red-800" role="alert">{errorMessage}</p>
     {/if}
 
-    <div class="grid gap-4 p-3 lg:grid-cols-2">
-      <section class="max-h-[calc(100vh-250px)] overflow-auto rounded bg-gray-100 p-3">
+    <div class="fit-panes grid gap-4 p-3 lg:grid-cols-2">
+      <section class="rounded bg-gray-100 p-3">
         <h2 class="mb-2 font-semibold text-gray-800">코드 계층</h2>
         {#if loading}
           <p class="p-3 text-gray-600">조회 중...</p>
@@ -283,18 +283,17 @@
 
 <style>
   .code-button {
-    border: 1px solid #9ca3af;
-    border-radius: 0.25rem;
-    background: #fff;
+    border: 1px solid transparent;
+    border-radius: 0.625rem;
+    background: rgb(var(--c-button));
     padding: 0.5rem 0.75rem;
-    color: #1f2937;
-    font-size: 0.875rem;
+    color: rgb(var(--c-ink));
+    font-size: var(--f-body);
     font-weight: 600;
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.1);
   }
 
   .code-button:hover:not(:disabled) {
-    background: #f3f4f6;
+    background: rgb(var(--c-button-hover));
   }
 
   .code-button:disabled {
@@ -306,10 +305,10 @@
     display: block;
     width: 100%;
     margin-top: 0.25rem;
-    border: 1px solid #d1d5db;
-    border-radius: 0.25rem;
-    background: #fff;
+    border: 1px solid transparent;
+    border-radius: 0.625rem;
+    background: rgb(var(--c-field));
     padding: 0.5rem 0.75rem;
-    color: #111827;
+    color: rgb(var(--c-ink));
   }
 </style>

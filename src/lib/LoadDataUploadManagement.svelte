@@ -375,9 +375,9 @@
     });
 </script>
 
-<div class="mx-auto p-3 w-10/12 h-5/6">
-    <div class="flex justify-between">
-        <div class="flex-col bg-gray-700 rounded-lg w-full">
+<div class="fit-page mx-auto p-3 w-10/12 h-5/6">
+    <div class="fit-row flex justify-between">
+        <div class="fit-card flex-col bg-gray-700 rounded-lg w-full">
             <div class="flex w-full border-b-2 border-gray-500 items-center">
                 <h1 class="text-2xl w-3/5 tracking-tight text-yellow-100 p-3">
                     데이터이관 차수 관리
@@ -385,35 +385,33 @@
             </div>
 
             <div
-                class="w-full overflow-auto bg-gray-700 p-3 rounded-lg max-h-[calc(100vh-310px)]"
+                class="fit-card w-full bg-gray-700 p-3 rounded-lg"
             >
                 <div class="w-full">
-                    <div
-                        class="w-full overflow-auto bg-gray-200 p-3 mb-3 rounded-lg"
-                    >
-                        <div class="flex justify-center">
+                    <div class="q-bar">
                             <input
                                 type="text"
                                 bind:value={searchtxt}
                                 placeholder="DB명 또는 계정 검색"
-                                class="w-4/12 pl-3 bg-white hover:bg-gray-100 text-gray-800 font-semibold py-2 pl-4 border border-gray-400 rounded shadow"
+                                class="q-search"
                             />
                             <button
-                                class="bg-white hover:bg-gray-100 text-gray-800 font-semibold mx-2 py-2 px-4 border border-gray-400 rounded shadow"
+                                class="q-submit"
                                 on:click={() => searchData()}
                                 >{$t.com.btn.search}</button
                             >
+                            <div class="q-actions">
                             <button
-                                class="bg-white hover:bg-gray-100 text-gray-800 font-semibold mx-2 py-2 px-4 border border-gray-400 rounded shadow"
+                                class="q-btn"
                                 on:click={() => addRow()}>추가</button
                             >
                             <button
-                                class="bg-white hover:bg-gray-100 text-gray-800 font-semibold mx-2 py-2 px-4 border border-gray-400 rounded shadow"
+                                class="q-btn"
                                 on:click={() => deleteData()}
                                 >{$t.com.btn.delete}</button
                             >
                             <button
-                                class="bg-white hover:bg-gray-100 text-gray-800 font-semibold mx-2 py-2 px-4 border border-gray-400 rounded shadow"
+                                class="q-btn"
                                 on:click={() => saveData()}
                                 >{$t.com.btn.save}</button
                             >
@@ -425,16 +423,16 @@
                                 style="display: none;"
                             />
                             <button
-                                class="bg-white hover:bg-gray-100 text-gray-800 font-semibold mx-2 py-2 px-4 border border-gray-400 rounded shadow"
+                                class="q-btn"
                                 on:click={triggerFileUpload}
                                 >{$t.com.btn.excelUpload}</button
                             >
                             <button
-                                class="bg-white hover:bg-gray-100 text-gray-800 font-semibold mx-2 py-2 px-4 border border-gray-400 rounded shadow"
+                                class="q-btn"
                                 on:click={downloadExcel}>엑셀다운로드</button
                             >
                             <button
-                                class="bg-white hover:bg-gray-100 text-gray-800 font-semibold mx-2 py-2 px-4 border border-gray-400 rounded shadow flex items-center justify-center"
+                                class="q-btn"
                                 on:click={openCodeModal}
                             >
                                 <svg
@@ -452,11 +450,11 @@
                                     />
                                 </svg>
                             </button>
+                            </div>
                         </div>
-                    </div>
                 </div>
 
-                <div class="overflow-x-auto">
+                <div class="fit-body">
                     <table
                         class="w-full text-md text-nowrap bg-gray-800 text-white shadow-md rounded mb-4"
                     >
@@ -684,217 +682,58 @@
 
 <!-- TDataCode Modal -->
 {#if showCodeModal}
-    <div
-        class="fixed z-50 inset-0 overflow-y-auto"
-        aria-labelledby="modal-title"
-        role="dialog"
-        aria-modal="true"
-    >
-        <div
-            class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0"
-        >
-            <div
-                class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity"
-                aria-hidden="true"
-                on:click={closeCodeModal}
-            ></div>
-
-            <span
-                class="hidden sm:inline-block sm:align-middle sm:h-screen"
-                aria-hidden="true">&#8203;</span
-            >
-
-            <div
-                class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-4xl sm:w-full"
-            >
-                <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
-                    <div class="sm:flex sm:items-start">
-                        <div
-                            class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left w-full"
-                        >
-                            <h3
-                                class="text-lg leading-6 font-medium text-gray-900"
-                                id="modal-title"
-                            >
-                                이관 차수 관리
-                            </h3>
-                            <div class="mt-2 flex flex-col md:flex-row gap-4">
-                                <!-- List Section -->
-                                <div
-                                    class="w-full md:w-1/2 border rounded p-2 h-96 overflow-y-auto"
-                                >
-                                    <table
-                                        class="min-w-full divide-y divide-gray-200"
-                                    >
-                                        <thead class="bg-gray-50">
-                                            <tr>
-                                                <th
-                                                    class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
-                                                    >DID</th
-                                                >
-                                                <th
-                                                    class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
-                                                    >차수</th
-                                                >
-                                                <th
-                                                    class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
-                                                    >이관차수명</th
-                                                >
-                                                <th
-                                                    class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
-                                                    >작업일</th
-                                                >
-                                            </tr>
-                                        </thead>
-                                        <tbody
-                                            class="bg-white divide-y divide-gray-200"
-                                        >
-                                            {#each codeList as code}
-                                                <tr
-                                                    class="hover:bg-gray-100 cursor-pointer {codeForm.did ===
-                                                    code.did
-                                                        ? 'bg-blue-100'
-                                                        : ''}"
-                                                    on:click={() =>
-                                                        selectCode(code)}
-                                                >
-                                                    <td
-                                                        class="px-3 py-2 whitespace-nowrap text-sm text-gray-500"
-                                                        >{code.did}</td
-                                                    >
-                                                    <td
-                                                        class="px-3 py-2 whitespace-nowrap text-sm text-gray-500"
-                                                        >{code.seq}</td
-                                                    >
-                                                    <td
-                                                        class="px-3 py-2 whitespace-nowrap text-sm text-gray-900"
-                                                        >{code.dname}</td
-                                                    >
-                                                    <td
-                                                        class="px-3 py-2 whitespace-nowrap text-sm text-gray-500"
-                                                        >{code.wdate}</td
-                                                    >
-                                                </tr>
-                                            {/each}
-                                        </tbody>
-                                    </table>
-                                </div>
-
-                                <!-- Form Section -->
-                                <div class="w-full md:w-1/2 border rounded p-4">
-                                    <div class="mb-4">
-                                        <label
-                                            class="block text-gray-700 text-sm font-bold mb-2"
-                                            for="did"
-                                        >
-                                            이관ID (DID)
-                                        </label>
-                                        <input
-                                            class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline bg-gray-100"
-                                            id="did"
-                                            type="text"
-                                            value={codeForm.did}
-                                            readonly
-                                        />
-                                    </div>
-                                    <div class="mb-4">
-                                        <label
-                                            class="block text-gray-700 text-sm font-bold mb-2"
-                                            for="seq"
-                                        >
-                                            차수
-                                        </label>
-                                        <input
-                                            class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
-                                            id="seq"
-                                            type="number"
-                                            bind:value={codeForm.seq}
-                                        />
-                                    </div>
-                                    <div class="mb-4">
-                                        <label
-                                            class="block text-gray-700 text-sm font-bold mb-2"
-                                            for="dname"
-                                        >
-                                            이관차수명
-                                        </label>
-                                        <input
-                                            class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
-                                            id="dname"
-                                            type="text"
-                                            bind:value={codeForm.dname}
-                                        />
-                                    </div>
-                                    <div class="mb-4">
-                                        <label
-                                            class="block text-gray-700 text-sm font-bold mb-2"
-                                            for="wdate"
-                                        >
-                                            작업일
-                                        </label>
-                                        <input
-                                            class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
-                                            id="wdate"
-                                            type="date"
-                                            bind:value={codeForm.wdate}
-                                        />
-                                    </div>
-                                    <div class="mb-4">
-                                        <label
-                                            class="block text-gray-700 text-sm font-bold mb-2"
-                                            for="sf"
-                                        >
-                                            특이사항
-                                        </label>
-                                        <textarea
-                                            class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
-                                            id="sf"
-                                            rows="3"
-                                            bind:value={codeForm.sf}
-                                        ></textarea>
-                                    </div>
-                                    <div
-                                        class="flex items-center justify-end gap-2"
-                                    >
-                                        <button
-                                            class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline"
-                                            type="button"
-                                            on:click={resetCodeForm}
-                                        >
-                                            신규
-                                        </button>
-                                        <!-- <button
-                                            class="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline"
-                                            type="button"
-                                            on:click={deleteCode}
-                                        >
-                                            삭제
-                                        </button> -->
-                                        <button
-                                            class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline"
-                                            type="button"
-                                            on:click={saveCode}
-                                        >
-                                            저장
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+    <div class="pop-overlay" on:click|self={closeCodeModal}>
+        <div class="pop is-wide" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+            <header>
+                <h2 id="modal-title">이관 차수 관리</h2>
+                <button type="button" class="pop-close" on:click={closeCodeModal} aria-label="닫기">×</button>
+            </header>
+            <div class="pop-body pop-cols">
+                <!-- 차수 목록: 줄을 누르면 오른쪽 입력칸에 채워짐 -->
+                <div class="pop-list">
+                    <table class="w-full">
+                        <thead>
+                            <tr><th>DID</th><th>차수</th><th>이관차수명</th><th>작업일</th></tr>
+                        </thead>
+                        <tbody>
+                            {#each codeList as code}
+                                <tr class="is-link" class:is-selected={codeForm.did === code.did} on:click={() => selectCode(code)}>
+                                    <td>{code.did}</td>
+                                    <td>{code.seq}</td>
+                                    <td>{code.dname}</td>
+                                    <td class="whitespace-nowrap">{code.wdate}</td>
+                                </tr>
+                            {/each}
+                        </tbody>
+                    </table>
                 </div>
-                <div
-                    class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse"
-                >
-                    <button
-                        type="button"
-                        class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm"
-                        on:click={closeCodeModal}
-                    >
-                        닫기
-                    </button>
+                <!-- 입력칸 -->
+                <div class="grid content-start gap-4">
+                    <div class="pop-cols">
+                        <label class="pop-field"><span>이관ID (DID)</span>
+                            <input type="text" value={codeForm.did} readonly />
+                        </label>
+                        <label class="pop-field"><span>차수</span>
+                            <input type="number" bind:value={codeForm.seq} />
+                        </label>
+                    </div>
+                    <label class="pop-field"><span>이관차수명</span>
+                        <input type="text" bind:value={codeForm.dname} />
+                    </label>
+                    <label class="pop-field"><span>작업일</span>
+                        <input type="date" bind:value={codeForm.wdate} />
+                    </label>
+                    <label class="pop-field"><span>특이사항</span>
+                        <textarea rows="3" bind:value={codeForm.sf}></textarea>
+                    </label>
                 </div>
             </div>
+            <footer>
+                <button type="button" class="pop-btn" on:click={closeCodeModal}>닫기</button>
+                <button type="button" class="pop-btn" on:click={resetCodeForm}>신규</button>
+                <!-- <button type="button" class="pop-btn" on:click={deleteCode}>삭제</button> -->
+                <button type="button" class="pop-btn is-primary" on:click={saveCode}>저장</button>
+            </footer>
         </div>
     </div>
 {/if}

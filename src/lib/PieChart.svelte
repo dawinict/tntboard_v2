@@ -3,10 +3,12 @@
   import { onMount, onDestroy } from "svelte";
   import ChartDataLabels from "chartjs-plugin-datalabels";
   import { rooturl, intlMs, t } from "../aqtstore";
+  import { theme, themeColor } from "../theme";
   // 플러그인 등록
   Chart.register(ChartDataLabels);
 
-  let { page, selData, title } = $props();
+  // fill: 부모 칸 크기에 맞춰 줄고 늘어남 (홈 화면)
+  let { page, selData, title, fill = false } = $props();
   let ctx, chartx, chartCanvas;
   let setConfig = false;
   
@@ -30,9 +32,9 @@
       datasets: [
         {
           backgroundColor: [
-            "#ff6384",
-            "#3cba9f",
-            "#b604ce",
+            "#f0626f",
+            "#2ea97d",
+            "#8b6cf0",
             "#e8c3b9",
             "#c45850",
             // "rgba(255, 99, 132, 0.9)",   // 빨강 (선명한 대비)
@@ -50,6 +52,7 @@
 
     options: {
       // responsive: true,
+      maintainAspectRatio: !fill,
       // maintainAspectRatio: true,
       // aspectRatio: 1,
       plugins: {
@@ -58,7 +61,7 @@
           rtl:true,
           position: "right",
           labels: {
-            color: "white",
+            color: () => themeColor("ink"),
             boxWidth: 16,
             font: {
               size: 16, // 범례 폰트 크기 조정
@@ -68,12 +71,12 @@
         title: {
           display: true,
           text: "",
-          font: { size: 20, weight: "normal" },
-          color: "#fef9c3",
+          font: (ctx: any) => ({ size: fill ? Math.max(14, Math.min(18, ctx.chart.height / 14)) : 18, weight: "normal" }),
+          color: () => themeColor("ink"),
         },
         datalabels: {
           color: "white", // 텍스트 색상
-          font: { size: 25 },
+          font: (ctx: any) => ({ size: fill ? Math.max(12, Math.min(23, ctx.chart.height / 13)) : 23 }),
           formatter: function (v, ctx) {
             let num = parseFloat(v); // 안전하게 숫자로 변환
             if (!isNaN(num) && num !== 0) {
@@ -147,6 +150,8 @@
     chartx.update();
   }
 
+  // 다크·라이트 모드를 바꾸면 차트 글자와 눈금 색도 다시 그림
+  onDestroy(theme.subscribe(() => chartx?.update("none")));
   onMount(async () => {
     ctx = chartCanvas.getContext("2d");
     chartx = new Chart(ctx, config);

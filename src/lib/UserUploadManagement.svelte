@@ -311,9 +311,9 @@
     });
 </script>
 
-<div class="mx-auto p-3 w-10/12 h-5/6">
-    <div class="flex justify-between">
-        <div class="flex-col bg-gray-700 rounded-lg w-full">
+<div class="fit-page mx-auto p-3 w-10/12 h-5/6">
+    <div class="fit-row flex justify-between">
+        <div class="fit-card flex-col bg-gray-700 rounded-lg w-full">
             <div class="flex w-full border-b-2 border-gray-500 items-center">
                 <h1 class="text-2xl w-3/5 tracking-tight text-yellow-100 p-3">
                     {$t.user.pageNm}
@@ -321,17 +321,15 @@
             </div>
 
             <div
-                class="w-full overflow-auto bg-gray-700 p-3 rounded-lg max-h-[calc(100vh-310px)]"
+                class="fit-card w-full bg-gray-700 p-3 rounded-lg"
             >
                 <div class="w-full">
-                    <div
-                        class="w-full overflow-auto bg-gray-200 p-3 mb-3 rounded-lg"
-                    >
-                        <div class="flex justify-center">
+                    <div class="q-bar">
                             <select
                                 on:change={(currentPage = 1)}
                                 bind:value={gubun}
-                                class="w-2/12 bg-white hover:bg-gray-100 text-gray-800 font-semibold py-2 pl-4 border border-gray-400 rounded-l shadow"
+                                aria-label="검색 항목"
+                                class="q-select"
                             >
                                 {#each $t.user.selectData as item}
                                     <option value={item.key}
@@ -342,25 +340,27 @@
                             <input
                                 type="text"
                                 bind:value={searchtxt}
-                                class="w-4/12 pl-3 bg-white hover:bg-gray-100 text-gray-800 font-semibold py-2 pl-4 border-y border-gray-400 shadow"
+                                placeholder="검색어 입력"
+                                class="q-search"
                             />
                             <button
-                                class="bg-white hover:bg-gray-100 text-gray-800 font-semibold mr-2 py-2 px-4 border border-gray-400 rounded-r shadow"
+                                class="q-submit"
                                 on:click={() => searchUser()}
                                 >{$t.com.btn.search}</button
                             >
+                            <div class="q-actions">
                             <button
-                                class="bg-white hover:bg-gray-100 text-gray-800 font-semibold mx-2 py-2 px-4 border border-gray-400 rounded shadow"
+                                class="q-btn"
                                 on:click={() => addUser()}
                                 >{$t.com.btn.userAdd}</button
                             >
                             <button
-                                class="bg-white hover:bg-gray-100 text-gray-800 font-semibold mx-2 py-2 px-4 border border-gray-400 rounded shadow"
+                                class="q-btn"
                                 on:click={() => deleteUser()}
                                 >{$t.com.btn.delete}</button
                             >
                             <button
-                                class="bg-white hover:bg-gray-100 text-gray-800 font-semibold mx-2 py-2 px-4 border border-gray-400 rounded shadow"
+                                class="q-btn"
                                 on:click={() => saveUser()}
                                 >{$t.com.btn.save}</button
                             >
@@ -374,17 +374,18 @@
                             />
                             <!-- 파일 업로드 버튼 -->
                             <button
-                                class="bg-white hover:bg-gray-100 text-gray-800 font-semibold mx-2 py-2 px-4 border border-gray-400 rounded shadow"
+                                class="q-btn"
                                 on:click={triggerFileUpload}
                                 >{$t.com.btn.excelUpload}</button
                             >
                             <button
-                                class="bg-white hover:bg-gray-100 text-gray-800 font-semibold mx-2 py-2 px-4 border border-gray-400 rounded shadow"
+                                class="q-btn"
                                 on:click={downloadExcel}>엑셀다운로드</button
                             >
+                            </div>
                         </div>
-                    </div>
                 </div>
+                <div class="fit-body">
                 <table
                     class="w-full text-md text-nowrap bg-gray-800 text-white shadow-md rounded mb-4"
                 >
@@ -485,6 +486,7 @@
                         {/if}
                     </tbody>
                 </table>
+                </div>
                 <!-- <p>선택된 항목: {list.filter(item => item.checked).map(item => item.usrdesc).join(", ")}</p> -->
             </div>
             <div class="flex w-full justify-center mb-4">

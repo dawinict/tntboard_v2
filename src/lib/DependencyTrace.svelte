@@ -704,7 +704,7 @@
   });
 </script>
 
-<div class="mx-auto w-10/12 p-3 text-white">
+<div class="trace-page mx-auto w-10/12 p-3 text-white">
   <section class="rounded-lg bg-gray-700 p-4">
     <h1 class="mb-4 rounded bg-lime-600 px-3 py-2 text-lg font-semibold">소스 분석</h1>
 

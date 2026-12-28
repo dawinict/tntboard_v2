@@ -87,9 +87,9 @@
   }
 </script>
 {#if selected}
-<div class="mx-auto p-3 w-10/12 h-5/6">
-  <div class="flex justify-between">
-    <div class="w-3/12 bg-gray-700 rounded-lg flex-wrap p-3" >
+<div class="fit-page mx-auto p-3 w-10/12 h-5/6">
+  <div class="fit-row flex justify-between">
+    <div class="fit-side w-3/12 bg-gray-700 rounded-lg flex-wrap p-3" >
       <div class="flex mb-3 border  rounded border-zinc-600 text-zinc-100 bg-lime-600 s-d-sQQ5iFljvb">
         <label class="px-3 w-full py-2  border-r border-l bg-lime-600 border-zinc-600  s-d-sQQ5iFljvb">{$t.loadData.leftMainTitle}</label>
       </div>
@@ -107,18 +107,19 @@
       {/if}
     </div>
       
-    <div class="flex flex-wrap flex-row items-center mx-2 w-9/12">
-      <div class="flex-col bg-gray-700 rounded-lg w-full" >
+    <div class="fit-card flex flex-wrap flex-row items-center mx-2 w-9/12">
+      <div class="fit-card flex-col bg-gray-700 rounded-lg w-full" >
         <div class="flex w-full  border-b-2 border-gray-500 items-center">
             <h1 class="text-2xl w-3/5 tracking-tight text-yellow-100 p-3">{selData.dname} {$t.loadData.mainTopTitle}</h1>
             <h1 class="text-1xl w-2/5 text-end tracking-tight text-yellow-100 p-3">{$t.loadData.leftDate1}: {selData.wdate}</h1>
         </div>
         
-        <div class="w-full overflow-auto bg-gray-700 p-3 rounded-lg">
+        <div class="fit-card w-full bg-gray-700 p-3 rounded-lg">
           <div class="w-full border-gray-500  py-3 text-end">
               <button class="bg-gray-500 hover:bg-sky-500 text-yellow-100 py-2 px-4 rounded focus:outline-none focus:shadow-outline"  on:click={() => excelDown()}>{$t.com.btn.excelDown}</button>
               <button class="bg-gray-500 hover:bg-sky-500 text-yellow-100 py-2 px-4 rounded focus:outline-none focus:shadow-outline"  on:click={() => { selected = false; }}>{$t.com.btn.prePage}</button>
           </div>
+        <div class="fit-body">
         <table class="w-full text-md text-nowrap bg-gray-800 text-white  shadow-md rounded mb-4">
         <thead>
           <tr class="">
@@ -156,6 +157,7 @@
           {/if}
       </tbody>
       </table>
+        </div>
     </div>
     <div class="flex w-full justify-center mb-4">
       <button class="px-3 py-1 bg-gray-500 text-yellow-100 rounded mx-1 hover:bg-gray-700" on:click={() => goToPage(currentPage - 1)} disabled={currentPage === 1}>

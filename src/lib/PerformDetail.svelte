@@ -111,9 +111,9 @@
 </script>
 
 {#if selected}
-  <div class="mx-auto p-3 w-10/12 h-5/6">
-    <div class="flex justify-between">
-      <div class="w-3/12 bg-gray-700 rounded-lg flex-wrap p-3">
+  <div class="fit-page mx-auto p-3 w-10/12 h-5/6">
+    <div class="fit-row flex justify-between">
+      <div class="fit-side w-3/12 bg-gray-700 rounded-lg flex-wrap p-3">
         <div
           class="flex border border-gray-100 rounded border-zinc-600 text-zinc-100"
           on:click={() => {
@@ -172,9 +172,9 @@
         {/if}
       </div>
 
-      <div class="flex flex-wrap flex-row items-center mx-2 w-9/12">
+      <div class="fit-card flex flex-wrap flex-row items-center mx-2 w-9/12">
         {#if leftDates.length !== 0}
-          <div class="flex-col bg-gray-700 rounded-lg w-full">
+          <div class="fit-card flex-col bg-gray-700 rounded-lg w-full">
             <div class="flex w-full border-b-2 border-gray-500 items-center">
               <h1 class="text-2xl w-3/5 tracking-tight text-yellow-100 p-3">
                 {leftDates[selectedRow].tname}
@@ -195,27 +195,22 @@
                 >
               </div>
             </div>
-            <div class="flex justify-end items-center w-full mt-3">
-              <label class="text-gray-300">{$t.performDetail.search1}</label>
-              <select
-                on:change={(currentPage = 1)}
-                bind:value={selectedStatus}
-                class="bg-gray-800 text-white border border-gray-600 rounded px-3 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500 ml-5"
-              >
-                {#each $t.com.sel.status.perform as item}
-                  <option value={item.key}>{item.value}</option>
-                {/each}
-              </select>
-              <button
-                class="bg-green-500 hover:bg-green-700 text-yellow-100 py-2 px-4 rounded focus:outline-none focus:shadow-outline mr-3 ml-5"
-                on:click={excelDown}>{$t.com.btn.excelDown}</button
-              >
+            <div class="q-bar mx-3">
+              <label class="q-pill">
+                상태
+                <select on:change={(currentPage = 1)} bind:value={selectedStatus}>
+                  {#each $t.com.sel.status.perform as item}
+                    <option value={item.key}>{item.value}</option>
+                  {/each}
+                </select>
+              </label>
+              <button class="q-btn q-right" on:click={excelDown}>{$t.com.btn.excelDown}</button>
             </div>
 
-            <div class="flex flex-wrap w-full p-3 justify-center">
+            <div class="fit-card flex flex-wrap w-full p-3 justify-center">
               <!-- <div class="flex bg-gray-800 p-3 rounded-lg my-3 w-11/12 justify-center items-center overflow-auto"> -->
               <div
-                class="w-full overflow-auto bg-gray-800 p-3 rounded-lg max-h-[calc(100vh-280px)]"
+                class="fit-body w-full overflow-auto bg-gray-800 px-3 rounded-lg"
               >
                 <table
                   class="w-full text-md bg-gray-800 text-white text-nowrap shadow-md rounded mb-4"

@@ -381,9 +381,9 @@
     });
 </script>
 
-<div class="mx-auto p-3 w-10/12 h-5/6">
-    <div class="flex justify-between">
-        <div class="flex-col bg-gray-700 rounded-lg w-full">
+<div class="fit-page mx-auto p-3 w-10/12 h-5/6">
+    <div class="fit-row flex justify-between">
+        <div class="fit-card flex-col bg-gray-700 rounded-lg w-full">
             <div class="flex w-full border-b-2 border-gray-500 items-center">
                 <h1 class="text-2xl w-3/5 tracking-tight text-yellow-100 p-3">
                     성능 데이터 적재 관리
@@ -391,16 +391,14 @@
             </div>
 
             <div
-                class="w-full overflow-auto bg-gray-700 p-3 rounded-lg max-h-[calc(100vh-310px)]"
+                class="fit-card w-full bg-gray-700 p-3 rounded-lg"
             >
                 <div class="w-full">
-                    <div
-                        class="w-full overflow-auto bg-gray-200 p-3 mb-3 rounded-lg"
-                    >
-                        <div class="flex justify-center">
+                    <div class="q-bar">
                             <select
                                 bind:value={searchCondition}
-                                class="bg-white hover:bg-gray-100 text-gray-800 font-semibold py-2 px-4 border border-gray-400 rounded shadow mr-2"
+                                aria-label="검색 항목"
+                                class="q-select"
                             >
                                 <option value="APID">APID</option>
                                 <option value="TID">TID</option>
@@ -411,24 +409,25 @@
                                 type="text"
                                 bind:value={searchtxt}
                                 placeholder="검색어 입력"
-                                class="w-4/12 pl-3 bg-white hover:bg-gray-100 text-gray-800 font-semibold py-2 pl-4 border border-gray-400 rounded shadow"
+                                class="q-search"
                             />
                             <button
-                                class="bg-white hover:bg-gray-100 text-gray-800 font-semibold mx-2 py-2 px-4 border border-gray-400 rounded shadow"
+                                class="q-submit"
                                 on:click={() => searchPerf()}
                                 >{$t.com.btn.search}</button
                             >
+                            <div class="q-actions">
                             <button
-                                class="bg-white hover:bg-gray-100 text-gray-800 font-semibold mx-2 py-2 px-4 border border-gray-400 rounded shadow"
+                                class="q-btn"
                                 on:click={() => addRow()}>추가</button
                             >
                             <button
-                                class="bg-white hover:bg-gray-100 text-gray-800 font-semibold mx-2 py-2 px-4 border border-gray-400 rounded shadow"
+                                class="q-btn"
                                 on:click={() => deletePerf()}
                                 >{$t.com.btn.delete}</button
                             >
                             <button
-                                class="bg-white hover:bg-gray-100 text-gray-800 font-semibold mx-2 py-2 px-4 border border-gray-400 rounded shadow"
+                                class="q-btn"
                                 on:click={() => savePerf()}
                                 >{$t.com.btn.save}</button
                             >
@@ -443,18 +442,18 @@
                             <!-- 파일 업로드 버튼 -->
                             <!-- 양식 다운로드 버튼 -->
                             <button
-                                class="bg-white hover:bg-gray-100 text-gray-800 font-semibold mx-2 py-2 px-4 border border-gray-400 rounded shadow"
+                                class="q-btn"
                                 on:click={downloadExcel}>엑셀 다운로드</button
                             >
                             <button
-                                class="bg-white hover:bg-gray-100 text-gray-800 font-semibold mx-2 py-2 px-4 border border-gray-400 rounded shadow"
+                                class="q-btn"
                                 on:click={triggerFileUpload}
                                 >{$t.com.btn.excelUpload}</button
                             >
+                            </div>
                         </div>
-                    </div>
                 </div>
-                <div class="overflow-x-auto">
+                <div class="fit-body">
                     <table
                         class="w-full text-md text-nowrap bg-gray-800 text-white shadow-md rounded mb-4"
                     >
@@ -752,6 +751,6 @@
 
 <style>
     th {
-        color: #eee;
+        color: rgb(var(--c-ink3));
     }
 </style>

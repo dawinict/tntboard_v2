@@ -29,6 +29,27 @@
 
   let latestMid = 0;
 
+  // 그래프 배치: 스크롤 없이 영역에 맞고 그래프가 가장 크게 나오는 열 수를 고름
+  //   topRow = true 이면 첫 그래프(전체)를 맨 윗줄 전체 너비로, 아니면 모두 같은 크기로 놓음
+  let boxW = 0;
+  let boxH = 0;
+  const GAP = 8;
+  function boardLayout(count: number, width: number, height: number) {
+    let best = { cols: 1, rows: Math.max(count, 1), topRow: false, score: -Infinity };
+    for (const topRow of [true, false]) {
+      const cells = topRow ? count - 1 : count;
+      for (let cols = 1; cols <= Math.max(cells, 1); cols += 1) {
+        const rows = Math.ceil(cells / cols) + (topRow ? 1 : 0);
+        const w = (width - GAP * (cols - 1)) / cols;
+        const h = (height - GAP * (rows - 1)) / rows;
+        const score = Math.min(w, (h - 80) * 1.7) * (topRow ? 1.15 : 1); // 80: 건수·버튼 줄 높이
+        if (w >= 240 && score > best.score) best = { cols, rows, topRow, score };
+      }
+    }
+    return best;
+  }
+  $: board = boardLayout(chardata?.length ?? 0, boxW, boxH);
+
   async function getData() {
     let service = "/transformboard";
     const transformboard = await fetch($rooturl + service);
@@ -217,10 +238,10 @@
 </script>
 
 {#if selected}
-  <div class="mx-auto p-3 w-12/12 h-5/6">
-    <div class="flex justify-start">
+  <div class="fit-page fit-screen mx-auto p-3 w-12/12 h-5/6">
+    <div class="fit-row flex justify-start">
       <!-- <div class="w-3/12 bg-gray-700 rounded-lg flex-wrap p-3 h-max" > -->
-      <div class="w-3/12 bg-gray-700 rounded-lg flex-wrap p-3 h-max">
+      <div class="fit-side w-3/12 bg-gray-700 rounded-lg flex-wrap p-3">
         <div
           class="flex mb-3 border border-gray-100 rounded border-zinc-600 text-zinc-100"
         >
@@ -252,7 +273,7 @@
             {:else}
               <div
                 class="flex mb-3 border border-gray-100 rounded border-zinc-600 text-zinc-100"
-                style="margin-top: 260px;"
+                style="margin-top: clamp(12px, calc(100vh - 690px), 260px);"
               >
                 <label
                   class="px-3 w-full py-2 border-gray-100 border-r border-l bg-slate-700 border-zinc-600"
@@ -283,8 +304,9 @@
       </div>
 
       <div
-        class="w-12/12 bg-gray-700 rounded-lg flex-wrap h-max p-3 mx-1 w-full text-center"
+        class="fit-card w-12/12 bg-gray-700 rounded-lg flex-wrap p-3 mx-1 w-full text-center"
       >
+        <div class="fit-donut-head">
         {#if selectedValues}
           <label
             class="px-3 w-2/5 py-2 border-gray-100 border-r border-l bg-lime-600 border-zinc-600"
@@ -356,39 +378,24 @@
           >전체시나리오
         </button>
         <!-- <button class="bg-gray-500 hover:bg-sky-500 text-yellow-100 py-2 px-4 rounded focus:outline-none focus:shadow-outline ml-17" on:click={() => { selected = false; }}>전체시나리오테스트 </button>  -->
-        <!-- 첫 번째 줄: 하나의 차트 -->
-        {#if chardata}
-          {#each chardata as item, idx}
-            {#if idx == 0}
+        </div>
+        <!-- 그래프: 첫 번째는 전체, 나머지는 시나리오 그룹별 -->
+        <div
+          class="fit-donuts"
+          bind:clientWidth={boxW}
+          bind:clientHeight={boxH}
+          style="gap: {GAP}px; grid-template-columns: repeat({board.cols}, minmax(0, 1fr)); grid-template-rows: repeat({board.rows}, minmax(0, 1fr));"
+        >
+          {#if chardata}
+            {#each chardata as item, idx}
               <div
-                class="flex bg-gray-800 px-12 rounded-lg mx-1 w-3/3 justify-center my-2"
+                class="fit-donut bg-gray-800 rounded-lg"
+                style={idx === 0 && board.topRow ? "grid-column: 1 / -1" : ""}
               >
-                <div>
-                  <DonutChart
-                    item={chardata[0]}
-                    on:message={handleChildEvent}
-                  />
-                </div>
+                <DonutChart {item} on:message={handleChildEvent} />
               </div>
-            {/if}
-          {/each}
-        {/if}
-        <!--마이데이타-->
-        <!-- 두 번째 줄: 두 개의 차트 -->
-
-        <div class="w-full flex justify-start mx-1 flex-wrap">
-          {#each chardata as item, idx}
-            {#if idx != 0}
-              <div
-                class="flex bg-gray-800 rounded-lg w-1/3 mr-1 justify-center my-2"
-                style="width: 33%"
-              >
-                <div>
-                  <DonutChart {item} on:message={handleChildEvent} />
-                </div>
-              </div>
-            {/if}
-          {/each}
+            {/each}
+          {/if}
         </div>
       </div>
     </div>

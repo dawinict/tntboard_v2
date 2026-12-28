@@ -49,7 +49,6 @@
 </script>   
 <style>
     .tcode-status {
-    font-family: Arial, Helvetica, sans-serif;
     border-collapse: collapse;
     width: 100%;
     overflow-y: auto;
@@ -83,7 +82,7 @@
         <div class="flex-col rounded-lg br1gray" style="height: 150px;">
           <div class="flex justify-between w-full  p-3">
             <div class="fle width-39">             
-                <label for="date-from" class="text-sm font-medium text-white  font-bold whitespace-nowrap" style="font-size: 25px;">    
+                <label for="date-from" class="text-sm font-medium text-white  font-bold whitespace-nowrap" style="font-size: var(--f-title);">    
                     1. 다윈아이씨티에서 AQT를 제공 해준다. <br>
                     2. 프로젝트 기간에만 제공하고 철수 시 따고 제공 하지는 않는다<br>
                 </label>

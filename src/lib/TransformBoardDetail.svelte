@@ -372,10 +372,10 @@
 </script>
 
 {#if selected}
-  <div class="mx-auto p-3 w-12/12 h-5/6">
-    <div class="flex justify-between">
-      <div class="flex flex-wrap flex-row items-center mx-2 w-full">
-        <div class="flex-col bg-gray-700 rounded-lg w-full">
+  <div class="fit-page mx-auto p-3 w-12/12 h-5/6">
+    <div class="fit-row flex justify-between">
+      <div class="fit-card flex flex-wrap flex-row items-center mx-2 w-full">
+        <div class="fit-card flex-col bg-gray-700 rounded-lg w-full">
           <div
             class="flex w-full border-b-2 border-gray-500 items-center"
           ></div>
@@ -384,11 +384,11 @@
               <label class="text-white text-xl font-bold">{midnm} {scgrp}</label
               >
             </div>
-            <div class="flex gap-4 justify-end mr-14 mt-2">
+            <div class="q-bar mr-3">
               {#if sts != 5}
-                <label class="text-gray-300">상태</label>
+                <label class="q-pill">
+                상태
                 <select
-                  class="bg-gray-800 text-white border border-gray-600 rounded px-3 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500 ml-10"
                   bind:value={wsts}
                   on:change={getScenarioDetail}
                 >
@@ -396,11 +396,10 @@
                     <option value={item.value}>{item.label}</option>
                   {/each}
                 </select>
+                </label>
                 {#if $isLogged === 1}
                   <button
-                    class="{isPast || wsts == 2
-                      ? 'bg-gray-400 cursor-not-allowed'
-                      : 'bg-blue-500 hover:bg-blue-700'} text-white py-2 px-4 rounded"
+                    class="q-submit"
                     on:click={() => {
                       if (!isPast && wsts != 2) onSave();
                     }}
@@ -410,15 +409,15 @@
                   </button>
                 {/if}
               {:else}{/if}
-              <!-- <button  class="bg-blue-500 hover:bg-blue-700 text-white py-2 px-4 rounded"on:click={() =>{TransformBoardSave()}}> -->
+              <!-- <button  class="q-btn"on:click={() =>{TransformBoardSave()}}> -->
               <button
-                class="bg-blue-500 hover:bg-blue-700 text-white py-2 px-4 rounded"
+                class="q-btn"
                 on:click={downloadFile}
               >
                 첨부파일 다운로드
               </button>
               <button
-                class="bg-green-500 hover:bg-green-700 text-yellow-100 py-2 px-4 rounded focus:outline-none focus:shadow-outline"
+                class="q-btn"
                 on:click={() => {
                   excelDown();
                 }}
@@ -426,7 +425,7 @@
                 Excel download
               </button>
               <button
-                class="bg-gray-500 hover:bg-sky-500 text-yellow-100 py-2 px-4 rounded focus:outline-none focus:shadow-outline text-end"
+                class="q-btn"
                 on:click={() => {
                   BeforeScenario();
                 }}>이전보기</button
@@ -434,19 +433,19 @@
             </div>
           </div>
 
-          <div class="flex flex-wrap w-full p-3 justify-center">
+          <div class="fit-card flex flex-wrap w-full p-3 justify-center">
             <div
-              class="w-full overflow-auto bg-gray-800 p-3 rounded-lg max-h-[710px]"
+              class="fit-body w-full overflow-auto bg-gray-800 px-3 rounded-lg"
             >
               <table
                 class="w-full text-md bg-gray-800 text-white text-nowrap shadow-md rounded mb-4"
-                style="border: 1px solid #ccc"
+                style="border: 0"
               >
                 <thead>
                   <tr class="border-b text-sm w-full">
                     <th
                       class="text-left p-3 px-5 border border-white sticky left-0"
-                      style="text-align: center; background-color: #6b7280;"
+                      style="text-align: center; background-color: rgb(var(--c-head));"
                       colspan="3">구분</th
                     >
                     <th
@@ -489,7 +488,7 @@
                     <!-- <th class="text-left p-3 px-5 border border-white"><input type="checkbox" bibind:checked={checkboxAll} on:change={toggleAll} ></th> -->
                     <th
                       class="text-left p-3 px-5 border border-white sticky left-0"
-                      style="background-color: #6b7280;"
+                      style="background-color: rgb(var(--c-head));"
                       ><input
                         type="checkbox"
                         bind:checked={selectAll}
@@ -499,14 +498,14 @@
                     >
                     <th
                       class="text-left p-3 px-5 border border-white sticky"
-                      style="background-color: #6b7280; left: 54px;">TASKID</th
+                      style="background-color: rgb(var(--c-head)); left: 54px;">TASKID</th
                     >
                     <th
                       class="text-left p-3 px-5 border border-white {paginatedlist.length >
                       0
                         ? 'sticky'
                         : ''}"
-                      style="background-color: #6b7280; {getscenariodetaildata.length >
+                      style="background-color: rgb(var(--c-head)); {getscenariodetaildata.length >
                       0
                         ? 'left: 248px;'
                         : ''}">주제영역</th
@@ -1018,8 +1017,8 @@
 
 <style>
   th {
-    background-color: #333; /* 헤더 배경 색상 */
-    color: yellow; /* 헤더 텍스트 색상 */
+    background-color: rgb(var(--c-head)); /* 헤더 배경 색상 */
+    color: rgb(var(--c-ink3)); /* 헤더 텍스트 색상 */
     text-align: center;
   }
 
@@ -1029,6 +1028,6 @@
   }
 
   tr:hover {
-    background-color: darkgrey; /* 호버 시 배경 색상 */
+    background-color: rgb(var(--c-row-hover)); /* 호버 시 배경 색상 */
   }
 </style>

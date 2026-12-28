@@ -36,9 +36,9 @@
 </script>
 {#if selected}
 
-<div class="mx-auto p-3 w-10/12 h-5/6">
-<div class="flex justify-between">
-  <div class="w-3/12 bg-gray-700 rounded-lg flex-wrap p-3" >
+<div class="fit-page fit-screen mx-auto p-3 w-10/12 h-5/6">
+<div class="fit-row flex justify-between">
+  <div class="fit-side w-3/12 bg-gray-700 rounded-lg flex-wrap p-3" >
     <div class="flex  border border-gray-100 rounded border-zinc-600  text-zinc-100 ">
       <label class="px-3 w-2/5 py-2 border-gray-100 border-r border-l  border-zinc-600 ">{$t.test.leftTitle}  </label>
       <label class="px-3 w-3/5 py-2 border-gray-100 border-r border-l  border-zinc-600 ">{$t.test.leftDate}</label> 
@@ -52,9 +52,9 @@
       {/each}
     {/if}
   </div>
-    <div class="flex flex-wrap flex-row items-center mx-2 w-9/12">
+    <div class="fit-card flex flex-wrap flex-row items-center mx-2 w-9/12">
         {#if selData}
-        <div class="flex-col bg-gray-700 rounded-lg w-full" >
+        <div class="fit-card flex-col bg-gray-700 rounded-lg w-full" >
           <div class="flex w-full  border-b-2 border-gray-500 items-center">
               <h1 class="text-2xl w-3/5 tracking-tight text-yellow-100 p-3">{selData?.tname} {$t.test.title}</h1>
               <h1 class="text-1xl w-2/5 text-end tracking-tight text-yellow-100 p-3">{$t.test.date} {selData.tobedt}</h1>
@@ -62,18 +62,18 @@
                 <button class="bg-gray-500 hover:bg-sky-500 text-yellow-100 py-2 px-4 rounded focus:outline-none focus:shadow-outline"  on:click={() => { selected = false; }}>{$t.com.btn.detail}</button>
               </div>  
             </div>
-            <div class="flex flex-wrap w-full p-3 justify-center">
-              <div class="flex bg-gray-800 p-3 rounded-lg my-3 w-11/12 justify-center items-center">
-                <div class="flex w-2/6  justify-center items-center">
-                  <PieChart page={'T'} selData={selData} bind:this={childPieRef} title={selData.tname} ></PieChart>
+            <!-- 차트: 창 크기에 맞춰 줄어들어 스크롤 없이 한 화면에 보입니다. -->
+            <div class="fit-charts p-3 pt-0">
+              <div class="flex justify-center rounded-lg bg-gray-800 px-4 py-2">
+                <div class="relative h-full min-w-[min(100%,300px)] max-w-full aspect-[5/4]">
+                  <PieChart fill page={'T'} selData={selData} bind:this={childPieRef} title={selData.tname}></PieChart>
                 </div>
               </div>
-              <div class="flex justify-center bg-gray-800 p-3 rounded-lg w-11/12 ">
-                <div class="w-9/12">
+              <div class="flex justify-center rounded-lg bg-gray-800 px-4 py-2">
+                <div class="relative h-full w-full min-w-0 max-w-[1200px]">
                   <StackedBar page={'T'} selData={selData} bind:this={childBarRef} ></StackedBar>
                 </div>
               </div>
-              
             </div>
         </div>
         {/if}

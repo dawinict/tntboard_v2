@@ -438,10 +438,10 @@
   onMount(loadHistory);
 </script>
 
-<div class="mx-auto w-10/12 p-3">
+<div class="fit-page fit-lg mx-auto w-10/12 p-3">
   <!-- 기존 데이터 화면처럼 왼쪽에서 작업을 고르고 오른쪽에서 상세 결과를 확인합니다. -->
-  <div class="flex flex-col gap-3 lg:flex-row">
-    <aside class="w-full shrink-0 rounded-lg bg-gray-700 p-3 text-white lg:w-1/4">
+  <div class="fit-row flex flex-col gap-3 lg:flex-row">
+    <aside class="fit-card fit-aside w-full shrink-0 rounded-lg bg-gray-700 p-3 text-white lg:w-1/4">
       <h1 class="mb-3 rounded bg-lime-600 px-3 py-2 text-lg font-semibold">{pageTitle} - 작업 이력</h1>
       <div class="grid grid-cols-[1fr_1.5fr_0.6fr] border border-zinc-600 bg-zinc-600 text-center">
         <span class="border-r border-zinc-700 p-2">일자</span>
@@ -451,7 +451,7 @@
       {#if loadingHistory}
         <p class="p-4 text-center text-gray-300">작업 이력 조회 중...</p>
       {:else if executions.length}
-        <div class="max-h-[70vh] overflow-auto">
+        <div class="fit-body">
           {#each executions as execution}
             <button
               type="button"
@@ -470,7 +470,7 @@
     </aside>
 
     <!-- 선택한 실행 조건과 피벗 표를 오른쪽 영역에 표시합니다. -->
-    <section class="min-w-0 flex-1 rounded-lg bg-gray-700 p-3">
+    <section class="fit-card min-w-0 flex-1 rounded-lg bg-gray-700 p-3">
       <div class="mb-3 flex flex-wrap items-center justify-between gap-2 border-b-2 border-gray-500 pb-3 text-yellow-100">
         <h2 class="text-xl font-semibold">데이터 검증 결과</h2>
         {#if selectedExecution}
@@ -480,12 +480,12 @@
       {#if errorMessage}
         <p class="mb-3 text-red-200" role="alert">{errorMessage}</p>
       {/if}
-      <div class="overflow-auto rounded-lg bg-gray-800 p-2">
+      <div class="fit-card overflow-hidden rounded-lg bg-gray-800 p-2">
         <form
-          class="mb-3 grid grid-cols-1 items-end gap-3 border-b border-gray-600 pb-3 sm:w-fit sm:max-w-full sm:grid-cols-[minmax(0,1fr)_auto]"
+          class="q-bar"
           on:submit|preventDefault={searchVerification}
         >
-          <div class="w-full min-w-0 max-w-xl">
+          <div class="q-contents">
             <CommonCodeCascade
               parentCategory="divCd"
               childCategory="bizDiv"
@@ -499,30 +499,30 @@
           </div>
           <button
             type="submit"
-            class="min-h-10 rounded-md bg-sky-600 px-6 py-2 font-semibold text-white shadow-sm transition hover:bg-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-300 disabled:cursor-not-allowed disabled:bg-gray-600 disabled:text-gray-300"
+            class="q-submit"
             disabled={loadingRows || !selectedExecution}
           >조회</button>
         </form>
-        <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <div class="flex flex-wrap items-center gap-4">
-            <label class="flex items-center gap-2 text-sm text-gray-100">
+        <div class="q-bar is-second">
+          <div class="q-contents">
+            <label class="q-field">
               <span>{displayMode === "row" ? "검증 항목" : "컬럼"}</span>
               <select
-                class="rounded border border-gray-500 bg-gray-700 px-3 py-2 text-white focus:border-sky-400 focus:outline-none"
+                class="q-select"
                 bind:value={metricFilter}
                 disabled={loadingRows || !metricNames.length}
                 aria-label="검증 기준 컬럼"
               >
-                <option value="all">전체</option>
+                <option value="all">{displayMode === "row" ? "검증 항목" : "컬럼"} 전체</option>
                 {#each metricNames as column}
                   <option value={column}>{metricHeaderLabel(column)}</option>
                 {/each}
               </select>
             </label>
-            <fieldset class="flex flex-wrap items-center gap-3 text-sm text-gray-100" aria-label="검증 결과 필터">
+            <fieldset class="q-seg" aria-label="검증 결과 필터">
               <legend class="sr-only">검증 결과 필터</legend>
               {#each [{ value: "all", label: "전체" }, { value: "success", label: "성공" }, { value: "failure", label: "실패" }] as option}
-                <label class="inline-flex cursor-pointer items-center gap-1.5">
+                <label>
                   <input
                     class="accent-sky-400"
                     type="radio"
@@ -537,11 +537,12 @@
           </div>
           <button
             type="button"
-            class="rounded bg-gray-500 px-4 py-2 text-yellow-100 hover:bg-sky-500 disabled:cursor-not-allowed disabled:opacity-50"
+            class="q-btn q-right"
             on:click={downloadExcel}
             disabled={loadingRows || !(displayMode === "row" ? exportPivotRows.length : exportWideRows.length)}
           >엑셀 다운로드{selectedTables.length ? ` (${selectedTables.length}개 테이블 선택)` : ""}</button>
         </div>
+        <div class="fit-body">
         <table class="w-max min-w-full border-collapse whitespace-nowrap text-white">
           <thead>
             {#if displayMode === "row"}
@@ -663,6 +664,7 @@
             </tfoot>
           {/if}
         </table>
+        </div>
       </div>
     </section>
   </div>

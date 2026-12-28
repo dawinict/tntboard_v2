@@ -247,48 +247,44 @@
   });
 </script>
 
-<div class="mx-auto w-10/12 p-3">
-  <section class="rounded-lg bg-gray-700">
+<div class="fit-page mx-auto w-10/12 p-3">
+  <section class="fit-card rounded-lg bg-gray-700">
     <header class="border-b-2 border-gray-500 p-3">
       <h1 class="text-2xl tracking-tight text-yellow-100">이관 이력 조회</h1>
     </header>
 
-    <div class="m-3 flex flex-wrap items-end gap-3 rounded-lg bg-gray-200 p-3">
-      <label class="text-sm font-semibold text-gray-800">
+    <div class="q-bar mx-3">
+      <label class="q-pill">
         이관일
-        <input class="history-input" type="date" bind:value={transferDate} />
+        <input type="date" bind:value={transferDate} />
       </label>
-      <label class="text-sm font-semibold text-gray-800">
-        이관구분
-        <select class="history-input min-w-52" bind:value={transferType} disabled={loadingTypes}>
-          <option value="">전체</option>
-          {#each transferTypes as type (type.code_id)}
-            <option value={type.code_id}>{type.code_nm} ({type.code_id})</option>
-          {/each}
-        </select>
-      </label>
-      <label class="text-sm font-semibold text-gray-800">
-        업무코드
-        <select class="history-input min-w-52" bind:value={businessCode} disabled={loadingTypes}>
-          <option value="">전체</option>
-          {#each businessCodes as code (code.code_id)}
-            <option value={code.code_id}>{code.code_nm} ({code.code_id})</option>
-          {/each}
-        </select>
-      </label>
-      <button class="history-button" on:click={searchHistory} disabled={loadingHistory}>
+      <select class="q-select" aria-label="이관구분" bind:value={transferType} disabled={loadingTypes}>
+        <option value="">이관구분 전체</option>
+        {#each transferTypes as type (type.code_id)}
+          <option value={type.code_id}>{type.code_nm} ({type.code_id})</option>
+        {/each}
+      </select>
+      <select class="q-select" aria-label="업무코드" bind:value={businessCode} disabled={loadingTypes}>
+        <option value="">업무코드 전체</option>
+        {#each businessCodes as code (code.code_id)}
+          <option value={code.code_id}>{code.code_nm} ({code.code_id})</option>
+        {/each}
+      </select>
+      <button class="q-submit" on:click={searchHistory} disabled={loadingHistory}>
         {loadingHistory ? "조회 중..." : "조회"}
       </button>
-      <button class="history-button" on:click={downloadExcel} disabled={!selectedHistoryKeys.length || loadingHistory}>
+      <div class="q-actions">
+      <button class="q-btn" on:click={downloadExcel} disabled={!selectedHistoryKeys.length || loadingHistory}>
         엑셀 다운로드{selectedHistoryKeys.length ? ` (${selectedHistoryKeys.length}건)` : ""}
       </button>
+      </div>
     </div>
 
     {#if errorMessage}
       <p class="mx-3 mb-3 rounded bg-red-100 p-3 text-red-800" role="alert">{errorMessage}</p>
     {/if}
 
-    <div class="m-3 overflow-auto rounded-lg bg-gray-100">
+    <div class="fit-body m-3 overflow-auto rounded-lg bg-gray-100">
       <table class="history-table w-full border-collapse text-left text-sm text-gray-800">
         <colgroup>
           <col style="width: 4%" />
@@ -364,63 +360,54 @@
 
 {#if selectedHistory}
   <div
-    class="modal-backdrop"
+    class="pop-overlay"
     role="presentation"
     on:click={(event) => {
       if (event.target === event.currentTarget) closeDetails();
     }}
   >
-    <section
-      class="modal-panel"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="history-modal-title"
-    >
-      <header class="modal-header">
+    <section class="pop is-full" role="dialog" aria-modal="true" aria-labelledby="history-modal-title">
+      <header>
         <div>
-          <h2 id="history-modal-title" class="text-xl font-semibold text-gray-900">이관 파일 상세</h2>
-          <p class="mt-1 text-sm text-gray-600">
+          <h2 id="history-modal-title">이관 파일 상세</h2>
+          <p class="pop-sub">
             {formatDate(selectedHistory.trns_dt)} · {codeName(selectedHistory.trns_se)}
             · {selectedHistory.trns_deg}회차 · 총 {selectedHistory.file_count}건
           </p>
         </div>
-        <div class="flex gap-2">
-          <button
-            class="history-button"
-            on:click={downloadDetailsExcel}
-            disabled={loadingDetails || !details.length}
-          >
+        <div class="pop-head-tools">
+          <button class="pop-btn is-small" on:click={downloadDetailsExcel} disabled={loadingDetails || !details.length}>
             상세 엑셀 다운로드{details.length ? ` (${details.length}건)` : ""}
           </button>
-          <button class="history-button" aria-label="상세 팝업 닫기" on:click={closeDetails}>닫기</button>
+          <button class="pop-close" aria-label="상세 팝업 닫기" on:click={closeDetails}>×</button>
         </div>
       </header>
-      <div class="max-h-[65vh] overflow-auto">
+      <div class="pop-body is-table mb-5">
         {#if loadingDetails}
-          <p class="p-6 text-center text-gray-600">파일 상세 조회 중...</p>
+          <p class="pop-none">파일 상세 조회 중...</p>
         {:else if details.length === 0}
-          <p class="p-6 text-center text-gray-600">등록된 파일 상세 이력이 없습니다.</p>
+          <p class="pop-none">등록된 파일 상세 이력이 없습니다.</p>
         {:else}
-          <table class="w-full border-collapse text-left text-sm text-gray-800">
-            <thead class="sticky top-0 bg-gray-200">
+          <table class="w-full">
+            <thead>
               <tr>
-                <th class="history-cell">순번</th>
-                <th class="history-cell">파일명</th>
-                <th class="history-cell">확장자</th>
-                <th class="history-cell">파일경로</th>
-                <th class="history-cell">이관완료</th>
-                <th class="history-cell">등록일시</th>
+                <th>순번</th>
+                <th>파일명</th>
+                <th>확장자</th>
+                <th>파일경로</th>
+                <th>이관완료</th>
+                <th>등록일시</th>
               </tr>
             </thead>
             <tbody>
               {#each details as detail (detail.seq)}
                 <tr>
-                  <td class="history-cell">{detail.seq}</td>
-                  <td class="history-cell">{detail.file_nm}</td>
-                  <td class="history-cell">{detail.file_ext}</td>
-                  <td class="history-cell break-all">{detail.file_path}</td>
-                  <td class="history-cell">{detail.trns_cmpt_yn}</td>
-                  <td class="history-cell">{detail.reg_dt}</td>
+                  <td>{detail.seq}</td>
+                  <td>{detail.file_nm}</td>
+                  <td>{detail.file_ext}</td>
+                  <td class="break-all">{detail.file_path}</td>
+                  <td>{detail.trns_cmpt_yn}</td>
+                  <td>{detail.reg_dt}</td>
                 </tr>
               {/each}
             </tbody>
@@ -432,73 +419,15 @@
 {/if}
 
 <style>
-  .history-input {
-    display: block;
-    margin-top: 0.25rem;
-    min-height: 2.5rem;
-    border: 1px solid #9ca3af;
-    border-radius: 0.25rem;
-    background: #fff;
-    padding: 0.5rem 0.75rem;
-    color: #1f2937;
-  }
-
-  .history-button {
-    min-height: 2.5rem;
-    border: 1px solid #9ca3af;
-    border-radius: 0.25rem;
-    background: #fff;
-    padding: 0.5rem 1rem;
-    color: #1f2937;
-    font-weight: 600;
-  }
-
-  .history-button:hover:not(:disabled) {
-    background: #f3f4f6;
-  }
-
-  .history-button:disabled {
-    cursor: not-allowed;
-    opacity: 0.5;
-  }
-
   .round-link {
-    color: #1d4ed8;
+    color: rgb(var(--c-blue));
     font-weight: 600;
     text-decoration: underline;
     text-underline-offset: 2px;
   }
 
-  .modal-backdrop {
-    position: fixed;
-    z-index: 50;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgb(17 24 39 / 0.65);
-    padding: 1rem;
-  }
-
-  .modal-panel {
-    width: min(100%, 72rem);
-    overflow: hidden;
-    border-radius: 0.5rem;
-    background: #fff;
-    box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.2);
-  }
-
-  .modal-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    border-bottom: 1px solid #d1d5db;
-    padding: 1rem;
-  }
-
   .history-cell {
-    border-bottom: 1px solid #d1d5db;
+    border-bottom: 1px solid rgb(var(--c-line));
     padding: 0.625rem 0.75rem;
     vertical-align: top;
   }

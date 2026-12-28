@@ -1,16 +1,20 @@
 // =============================================================
 // batchChain.js — 배치 체인 실행순서 조회 API
-//   GET /batchchain          목록 (조건·정렬·페이징)
+//   GET /batchchain          목록 (조건·정렬·페이징, tbatchChain.js 참고)
+//   GET /batchchain/flow     체인별 파일 흐름 (조건·정렬·페이징, 스텝마다 스크립트 / IN / OUT, tbatchChainFlow.js 참고)
 //   GET /batchchain/related  스크립트 1개의 연관정보 (rsync_terastream_logs/deps 조회, tbatchChainRelated.js 참고)
 // =============================================================
 import { Router } from 'express';
 import batchChain from '../model/tbatchChain.js';
 import batchChainRelated from '../model/tbatchChainRelated.js';
+import batchChainFlow from '../model/tbatchChainFlow.js';
 
 const router = Router();
 
-const PAGE_SIZES = [10, 30, 50, 100, 300, 500];   // 화면의 "페이지당" 선택값과 같아야 함
-const SORT_KEYS = ['chain', 'cnt', 'upd'];
+const PAGE_SIZES = [10, 30, 50, 100, 300, 500];   // 화면(src/lib/components/batchChain.ts)의 PAGE_SIZES 와 같아야 함
+const SORT_KEYS = ['chain', 'cnt', 'upd'];   // servers/model/tbatchChainCommon.js 의 SORT_COLUMNS 와 같아야 함
+const LIST_SORT = { sort: 'upd', dir: 'desc' };    // 배치체인의 기본 정렬
+const FLOW_SORT = { sort: 'chain', dir: 'asc' };   // 파일흐름의 기본 정렬
 const MAX_PAGE = 100000;
 
 function badRequest(message) {
@@ -35,27 +39,48 @@ function handleError(res, error, fallback, context) {
     });
 }
 
+// ---------- 두 목록(배치체인, 파일흐름)의 공통 조건 ----------
+function readConditions(query) {
+    const keyword = optionalText(query.keyword, '검색어');
+    const chainId = optionalText(query.chainId, '체인ID');
+    const jobId = optionalText(query.jobId, '스크립트명');
+    const bizCd = optionalText(query.bizCd, '업무코드');
+    const useYn = query.useYn === undefined ? 'Y' : query.useYn;   // '' = 전체
+    if (!['Y', 'N', ''].includes(useYn)) throw badRequest('사용여부 값이 올바르지 않습니다.');
+    return { keyword, chainId, jobId, bizCd, useYn };
+}
+
+// 정렬을 보내지 않으면 화면별 기본 정렬(defaults)을 사용
+function readSort(query, defaults) {
+    const sort = query.sort === undefined ? defaults.sort : query.sort;
+    if (!SORT_KEYS.includes(sort)) throw badRequest('정렬 기준이 올바르지 않습니다.');
+    const dir = query.dir === undefined ? defaults.dir : query.dir;
+    if (!['asc', 'desc'].includes(dir)) throw badRequest('정렬 방향이 올바르지 않습니다.');
+    return { sort, dir };
+}
+
+function readPaging(query) {
+    const size = query.size === undefined ? 10 : Number(query.size);
+    if (!PAGE_SIZES.includes(size)) throw badRequest(`페이지당 건수는 ${PAGE_SIZES.join(', ')} 중에서 선택해 주세요.`);
+    const page = query.page === undefined ? 1 : Number(query.page);
+    if (!Number.isInteger(page) || page < 1 || page > MAX_PAGE) throw badRequest('페이지 번호가 올바르지 않습니다.');
+    return { page, size };
+}
+
+// ---------- API ----------
 router.get('/', async (req, res) => {
     try {
-        const chainId = optionalText(req.query.chainId, '체인ID');
-        const jobId = optionalText(req.query.jobId, '스크립트명');
-
-        const useYn = req.query.useYn === undefined ? 'Y' : req.query.useYn;   // '' = 전체
-        if (!['Y', 'N', ''].includes(useYn)) throw badRequest('사용여부 값이 올바르지 않습니다.');
-
-        const sort = req.query.sort === undefined ? 'upd' : req.query.sort;
-        if (!SORT_KEYS.includes(sort)) throw badRequest('정렬 기준이 올바르지 않습니다.');
-        const dir = req.query.dir === undefined ? 'desc' : req.query.dir;
-        if (!['asc', 'desc'].includes(dir)) throw badRequest('정렬 방향이 올바르지 않습니다.');
-
-        const size = req.query.size === undefined ? 10 : Number(req.query.size);
-        if (!PAGE_SIZES.includes(size)) throw badRequest(`페이지당 건수는 ${PAGE_SIZES.join(', ')} 중에서 선택해 주세요.`);
-        const page = req.query.page === undefined ? 1 : Number(req.query.page);
-        if (!Number.isInteger(page) || page < 1 || page > MAX_PAGE) throw badRequest('페이지 번호가 올바르지 않습니다.');
-
-        res.json(await batchChain.findPage({ chainId, jobId, useYn, sort, dir, page, size }));
+        res.json(await batchChain.findPage({ ...readConditions(req.query), ...readSort(req.query, LIST_SORT), ...readPaging(req.query) }));
     } catch (error) {
         handleError(res, error, '배치 체인 목록 조회에 실패했습니다.', '배치 체인 목록 조회 오류:');
+    }
+});
+
+router.get('/flow', async (req, res) => {
+    try {
+        res.json(await batchChainFlow.findPage({ ...readConditions(req.query), ...readSort(req.query, FLOW_SORT), ...readPaging(req.query) }));
+    } catch (error) {
+        handleError(res, error, '배치 체인 파일흐름 조회에 실패했습니다.', '배치 체인 파일흐름 조회 오류:');
     }
 });
 

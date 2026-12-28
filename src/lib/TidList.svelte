@@ -159,7 +159,6 @@ import LoadDataVerifyResult from "./LoadDataVerifyResult.svelte";
 
 <style>
   .tcode-status {
-    font-family: Arial, Helvetica, sans-serif;
     border-collapse: collapse;
     width: 100%;
     overflow-y: auto;

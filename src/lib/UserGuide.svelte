@@ -96,7 +96,6 @@ onMount(async () => {
 </script>   
 <style>
   .tcode-status {
-  font-family: Arial, Helvetica, sans-serif;
   border-collapse: collapse;
   width: 100%;
   overflow-y: auto;
@@ -141,7 +140,7 @@ button {
           
             <div class="fle width-39">
            
-              <label for="date-from" class="text-sm font-medium text-white  font-bold whitespace-nowrap" style="font-size: 25px;">
+              <label for="date-from" class="text-sm font-medium text-white  font-bold whitespace-nowrap" style="font-size: var(--f-title);">
                   
                   1. 로그인 한다. <br>
                   2. 로그인 한 다음 나오는 페이지는 모니터링 화면<br>

@@ -77,8 +77,8 @@
   }
 </script>
 
-<div class="mx-auto w-10/12 p-3 text-white">
-  <section class="rounded-lg bg-gray-700 p-4">
+<div class="fit-page mx-auto w-10/12 p-3 text-white">
+  <section class="fit-card rounded-lg bg-gray-700 p-4">
     <div class="mb-4 flex items-center justify-between gap-3">
       <h1 class="rounded bg-lime-600 px-3 py-2 text-lg font-semibold">소스 통계</h1>
       <button
@@ -96,7 +96,7 @@
     {:else if loading}
       <p class="rounded bg-gray-800 p-8 text-center text-gray-300">파일 수를 집계하고 있습니다...</p>
     {:else if rows.length}
-      <div class="overflow-x-auto rounded-lg border border-gray-600">
+      <div class="fit-body overflow-x-auto rounded-lg border border-gray-600">
         <table class="w-full border-collapse text-left text-sm">
           <thead class="bg-gray-800 text-gray-100">
             <tr>
