@@ -7,6 +7,8 @@
 // =============================================================
 import mondb from '../db/dbconn.js';
 import { FILE_TYPES, buildWhere, countChains, findChains, splitJobIds, toJobKey } from './tbatchChainCommon.js';
+import batchChain from './tbatchChain.js';
+import batchChainRelated from './tbatchChainRelated.js';
 
 // 체인의 스텝. 사용여부 조건은 스텝에도 적용 (B 쿼리의 a.use_yn = 'Y' 와 같음)
 async function findSteps(chainIds, useYn) {
@@ -81,8 +83,7 @@ function toFlowText(steps) {
     return stepTexts.join('\n->\n');
 }
 
-async function findRows(where, useYn, paging) {
-    const chains = await findChains(where, paging);
+async function findRowsForChains(chains, useYn) {
     if (!chains.length) return [];
 
     const chainIds = chains.map((chain) => chain.chain_id);
@@ -92,6 +93,148 @@ async function findRows(where, useYn, paging) {
         const steps = allSteps.filter((step) => step.chain_id === chainId).map((step) => toStep(step, filesByJob));
         return { chainId, stepCnt: steps.length, steps, flowText: toFlowText(steps) };
     });
+}
+
+async function findRows(where, useYn, paging) {
+    return findRowsForChains(await findChains(where, paging), useYn);
+}
+
+async function findInOutRows(where, paging) {
+    const rows = await batchChain.findRowsForInOut(where, paging);
+    if (!rows.length) return { rows: [], sourceNames: new Map() };
+
+    const jobIds = rows.flatMap((row) => row.steps.map((step) => step.jobId));
+    const sourceDetails = await batchChainRelated.findSourceDetails(jobIds);
+    const sourceNames = new Map([...sourceDetails].map(([jobId, details]) => [jobId, details.sourceNames]));
+    return {
+        rows: rows.map((row) => ({
+            ...row,
+            steps: row.steps.map((step) => {
+                const details = sourceDetails.get(toJobKey(step.jobId));
+                return {
+                    ...step,
+                    stepSeq: Number(step.stepSeq),
+                    inFiles: toSortedList(details?.inFiles),
+                    outFiles: toSortedList(details?.outFiles),
+                    filePaths: details?.filePaths ?? {},
+                };
+            }),
+        })),
+        sourceNames,
+    };
+}
+
+async function findBatchMetadata(jobIds) {
+    const metadata = new Map();
+    for (const names of splitJobIds(jobIds)) {
+        const rows = await mondb.query(
+            `SELECT M.JOB_ID AS jobId, COALESCE(BIZ.option_value1, M.div_cd) AS deptSeCd, DEPT.code_nm AS deptSeNm,
+                    M.biz_se_cd AS bizSeCd, BIZ.code_nm AS bizSeNm,
+                    M.JOB_NAME AS jobName
+               FROM batch_job_mst M
+               LEFT JOIN com_code BIZ
+                 ON BIZ.parent_cd = 'bizDiv'
+                AND BIZ.code_id COLLATE utf8mb4_uca1400_ai_ci = M.biz_se_cd COLLATE utf8mb4_uca1400_ai_ci
+                AND BIZ.del_yn = 'N'
+               LEFT JOIN com_code DEPT
+                 ON DEPT.parent_cd = 'divCd'
+                AND DEPT.code_id COLLATE utf8mb4_uca1400_ai_ci = COALESCE(BIZ.option_value1, M.div_cd) COLLATE utf8mb4_uca1400_ai_ci
+                AND DEPT.del_yn = 'N'
+              WHERE M.JOB_ID IN (?)`,
+            [names],
+        );
+        for (const row of rows) metadata.set(toJobKey(row.jobId), row);
+    }
+    return metadata;
+}
+
+async function findBusinessMetadata(bizCodes) {
+    const businessMetadata = new Map();
+    for (const codes of splitJobIds(bizCodes.filter(Boolean))) {
+        const rows = await mondb.query(
+            `SELECT BIZ.code_id AS bizSeCd, BIZ.code_nm AS bizSeNm,
+                    BIZ.option_value1 AS deptSeCd, DEPT.code_nm AS deptSeNm
+               FROM com_code BIZ
+               LEFT JOIN com_code DEPT
+                 ON DEPT.parent_cd = 'divCd'
+                AND DEPT.code_id COLLATE utf8mb4_uca1400_ai_ci = BIZ.option_value1 COLLATE utf8mb4_uca1400_ai_ci
+                AND DEPT.del_yn = 'N'
+              WHERE BIZ.parent_cd = 'bizDiv'
+                AND BIZ.code_id IN (?)
+                AND BIZ.del_yn = 'N'`,
+            [codes],
+        );
+        for (const row of rows) businessMetadata.set(String(row.bizSeCd).toLowerCase(), row);
+    }
+    return businessMetadata;
+}
+
+function matchesSearch(value, filter) {
+    if (!filter) return true;
+    return String(value ?? '').toLowerCase().includes(filter.toLowerCase());
+}
+
+function pairMatches(pair, filters) {
+    const sides = [pair.left, pair.right].filter(Boolean);
+    const isConnected = pair.sharedFiles.length > 0 || pair.reverseSharedFiles.length > 0;
+    return (
+        (!filters.department || sides.some((side) => matchesSearch(side.deptSeCd, filters.department) || matchesSearch(side.deptSeNm, filters.department))) &&
+        (!filters.bizCode || sides.some((side) => matchesSearch(side.bizSeCd, filters.bizCode) || matchesSearch(side.bizSeNm, filters.bizCode))) &&
+        (!filters.jobName || sides.some((side) => matchesSearch(side.jobId, filters.jobName) || matchesSearch(side.jobName, filters.jobName))) &&
+        (!filters.sourceName || sides.some((side) => matchesSearch(side.sourceName, filters.sourceName))) &&
+        (!filters.inFileName || sides.some((side) => side.inFiles.some((file) => matchesSearch(file, filters.inFileName)))) &&
+        (!filters.outFileName || sides.some((side) => side.outFiles.some((file) => matchesSearch(file, filters.outFileName)))) &&
+        (!filters.connectionStatus ||
+            filters.connectionStatus === 'all' ||
+            (filters.connectionStatus === 'connected' && isConnected) ||
+            (filters.connectionStatus === 'unconnected' &&
+                !isConnected &&
+                pair.left.inFiles.length > 0 &&
+                pair.left.outFiles.length > 0))
+    );
+}
+
+export function buildAdjacentPairs(rows, metadata, businessMetadata, sourceNames, filters) {
+    const pairs = [];
+    for (const row of rows) {
+        const steps = row.steps.map((step) => {
+            const jobMetadata = metadata.get(toJobKey(step.jobId));
+            const codeMetadata = businessMetadata.get(String(step.bizCd ?? '').toLowerCase());
+            return {
+                ...step,
+                ...jobMetadata,
+                bizSeCd: jobMetadata?.bizSeCd ?? step.bizCd ?? '',
+                bizSeNm: jobMetadata?.bizSeNm ?? codeMetadata?.bizSeNm ?? null,
+                deptSeCd: jobMetadata?.deptSeCd ?? codeMetadata?.deptSeCd ?? '',
+                deptSeNm: jobMetadata?.deptSeNm ?? codeMetadata?.deptSeNm ?? null,
+                jobName: jobMetadata?.jobName ?? null,
+                sourceName: (sourceNames.get(toJobKey(step.jobId)) ?? []).join(', '),
+            };
+        });
+        for (let index = 0; index < steps.length; index += 1) {
+            const left = steps[index];
+            const right = steps[index + 1] ?? null;
+            const rightInputs = new Set((right?.inFiles ?? []).map((file) => file.trim().toLowerCase()));
+            const sharedFiles = right
+                ? [...new Set(left.outFiles.filter((file) => rightInputs.has(file.trim().toLowerCase())))]
+                : [];
+            const leftInputs = new Set(left.inFiles.map((file) => file.trim().toLowerCase()));
+            const reverseSharedFiles = right
+                ? [...new Set(right.outFiles.filter((file) => leftInputs.has(file.trim().toLowerCase())))]
+                : [];
+            const pair = {
+                chainId: row.chainId,
+                leftStepSeq: left.stepSeq,
+                rightStepSeq: right?.stepSeq ?? null,
+                sharedFiles,
+                reverseSharedFiles,
+                left,
+                right,
+            };
+            if (pairMatches(pair, filters)) pairs.push(pair);
+        }
+    }
+    return pairs;
 }
 
 const tbatchChainFlow = {
@@ -106,6 +249,43 @@ const tbatchChainFlow = {
         const counts = await countChains(where);
         const rows = await findRows(where, useYn, { sort, dir, page, size });
         return { ...counts, page, size, rows };
+    },
+    findInOutPage: async (filters) => {
+        const { useYn = 'Y', page = 1, size = 10, includeAll = false } = filters;
+        // File filters run after resolving the shell's called C/TS sources.
+        const where = await buildWhere({
+            useYn,
+            inOutFilters: { ...filters, inFileName: '', outFileName: '' },
+        });
+        if (!where) return { total: 0, page, size, rows: [] };
+
+        const start = (page - 1) * size;
+        const pageRows = [];
+        const seenPairs = new Set();
+        let total = 0;
+        for (let candidatePage = 1; ; candidatePage += 1) {
+            const { rows, sourceNames } = await findInOutRows(where, { sort: 'chain', dir: 'asc', page: candidatePage, size: 500 });
+            if (!rows.length) break;
+            const jobIds = rows.flatMap((row) => row.steps.map((step) => step.jobId));
+            const metadata = await findBatchMetadata(jobIds);
+            const bizCodes = rows.flatMap((row) => row.steps.map((step) => step.bizCd));
+            const businessMetadata = await findBusinessMetadata(bizCodes);
+            const batchPairs = buildAdjacentPairs(rows, metadata, businessMetadata, sourceNames, filters);
+            for (const pair of batchPairs) {
+                const pairKey = JSON.stringify([
+                    toJobKey(pair.left.jobId),
+                    pair.right ? toJobKey(pair.right.jobId) : null,
+                    pair.sharedFiles.map((file) => file.trim().toLowerCase()).sort(),
+                    pair.reverseSharedFiles.map((file) => file.trim().toLowerCase()).sort(),
+                ]);
+                if (seenPairs.has(pairKey)) continue;
+                seenPairs.add(pairKey);
+                if (includeAll || (total >= start && pageRows.length < size)) pageRows.push(pair);
+                total += 1;
+            }
+            if (rows.length < 500) break;
+        }
+        return { total, page, size, rows: pageRows };
     },
 };
 

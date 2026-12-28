@@ -18,6 +18,7 @@
 //   바꾼 실제 경로를 path 로 함께 돌려줍니다.
 // =============================================================
 import mondb from '../db/dbconn.js';
+import { splitJobIds, toJobKey } from './tbatchChainCommon.js';
 
 /**
  * @typedef {{ type: string, name: string, via?: string, resolved?: boolean, logId?: string, path?: string }} RelatedFile
@@ -52,17 +53,17 @@ const RELATED_SQL = `
     WITH sh AS (
         SELECT id, file_name, biz_se_cd, src_server, tgt_server
           FROM rsync_terastream_logs
-         WHERE file_name = ?
+         WHERE file_name IN (?)
            AND file_ext = 'sh'
     ),
     lvl1 AS (
-        SELECT S.id AS sh_id, S.biz_se_cd, S.src_server, S.tgt_server,
+        SELECT S.id AS sh_id, S.file_name AS root_job_id, S.biz_se_cd, S.src_server, S.tgt_server,
                D.dep_id, D.ref_type, D.ref_target, D.match_key
           FROM sh S
           JOIN rsync_terastream_deps D ON D.log_id = S.id
     ),
     prog AS (
-        SELECT S.dep_id, L.id AS log_id, L.file_name
+        SELECT S.root_job_id, S.dep_id, L.id AS log_id, L.file_name
           FROM lvl1 S
           JOIN rsync_terastream_logs L
             ON L.file_name = S.match_key
@@ -70,7 +71,7 @@ const RELATED_SQL = `
            AND ${SAME_SOURCE}
          WHERE S.ref_type IN ('sh_call', 'sql')
         UNION ALL
-        SELECT S.dep_id, L.id, L.file_name
+         SELECT S.root_job_id, S.dep_id, L.id, L.file_name
           FROM lvl1 S
           JOIN rsync_terastream_logs L
             ON L.file_ext IN ('cp', 'sqc')
@@ -78,7 +79,7 @@ const RELATED_SQL = `
            AND ${SAME_SOURCE}
          WHERE S.ref_type = 'c_call'
         UNION ALL
-        SELECT S.dep_id, L.id, L.file_name
+         SELECT S.root_job_id, S.dep_id, L.id, L.file_name
           FROM lvl1 S
           JOIN rsync_terastream_logs L
             ON L.file_ext = 'ts'
@@ -89,18 +90,19 @@ const RELATED_SQL = `
     -- level 0 행은 ref_type 자리에 업무구분, ref_target 자리에 서버쌍을 담아 돌려줌
     SELECT 0 AS lvl, CAST(id AS CHAR) AS dep_key, biz_se_cd AS ref_type,
            CONCAT(IFNULL(src_server, ''), ' → ', IFNULL(tgt_server, '')) AS ref_target, file_name,
-           CAST(id AS CHAR) AS log_id, NULL AS ref_path
+           CAST(id AS CHAR) AS log_id, NULL AS ref_path, file_name AS root_job_id
       FROM sh
     UNION ALL
     SELECT 1, CAST(dep_id AS CHAR), ref_type, ref_target, NULL, NULL,
-           CASE WHEN ref_type <> 'table' THEN fn_env_path(ref_target) END
+           CASE WHEN ref_type <> 'table' THEN fn_env_path(ref_target) END, root_job_id
       FROM lvl1
     UNION ALL
-    SELECT 2, CAST(dep_id AS CHAR), NULL, NULL, file_name, CAST(log_id AS CHAR), NULL
+    SELECT 2, CAST(dep_id AS CHAR), NULL, NULL, file_name, CAST(log_id AS CHAR), NULL,
+           root_job_id
       FROM prog
     UNION ALL
     SELECT 3, CAST(P.dep_id AS CHAR), D.ref_type, D.ref_target, P.file_name, NULL,
-           CASE WHEN D.ref_type <> 'table' THEN fn_env_path(D.ref_target) END
+           CASE WHEN D.ref_type <> 'table' THEN fn_env_path(D.ref_target) END, P.root_job_id
       FROM prog P
       JOIN rsync_terastream_deps D ON D.log_id = P.log_id
 `;
@@ -164,6 +166,43 @@ function toRelatedInfo(jobId, rows) {
     return { jobId, scripts, files, tables, source: 'db', collected };
 }
 
+export function toSourceDetails(info) {
+    const sourceFiles = info.files.filter((file) => ['TS', 'C', 'SH', 'SQL'].includes(file.type));
+    const inFiles = info.files.filter((file) => file.type === 'IN');
+    const outFiles = info.files.filter((file) => file.type === 'OUT');
+    const filePaths = {};
+    for (const file of [...inFiles, ...outFiles]) {
+        if (file.path) filePaths[file.name] = file.path;
+    }
+    return {
+        sourceNames: [...new Set(sourceFiles.map((file) => file.name))],
+        inFiles: [...new Set(inFiles.map((file) => file.name))],
+        outFiles: [...new Set(outFiles.map((file) => file.name))],
+        filePaths,
+    };
+}
+
+async function findSourceDetails(jobIds) {
+    const sourceDetails = new Map(jobIds.map((jobId) => [
+        toJobKey(jobId),
+        { sourceNames: [], inFiles: [], outFiles: [], filePaths: {} },
+    ]));
+    for (const names of splitJobIds(jobIds)) {
+        const rows = await mondb.query(RELATED_SQL, [names]);
+        const rowsByJob = new Map();
+        for (const row of rows) {
+            const key = toJobKey(row.root_job_id);
+            if (!rowsByJob.has(key)) rowsByJob.set(key, []);
+            rowsByJob.get(key).push({ ...row, lvl: Number(row.lvl) });
+        }
+        for (const jobId of names) {
+            const info = toRelatedInfo(jobId, rowsByJob.get(toJobKey(jobId)) ?? []);
+            sourceDetails.set(toJobKey(jobId), toSourceDetails(info));
+        }
+    }
+    return sourceDetails;
+}
+
 const tbatchChainRelated = {
     /**
      * 스크립트 1개의 연관정보를 돌려줍니다.
@@ -171,8 +210,13 @@ const tbatchChainRelated = {
      * @returns {Promise<RelatedInfo>}
      */
     findRelatedInfo: async ({ jobId }) => {
-        const rows = await mondb.query(RELATED_SQL, [jobId]);
+        const rows = await mondb.query(RELATED_SQL, [[jobId]]);
         return toRelatedInfo(jobId, rows.map((r) => ({ ...r, lvl: Number(r.lvl) })));
+    },
+    findSourceDetails,
+    findSourceNames: async (jobIds) => {
+        const details = await findSourceDetails(jobIds);
+        return new Map([...details].map(([jobId, info]) => [jobId, info.sourceNames]));
     },
 };
 

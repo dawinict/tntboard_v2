@@ -72,6 +72,7 @@ const tbatchChain = {
         const rows = await findRows(where, { sort, dir, page, size });
         return { ...counts, page, size, rows };
     },
+    findRowsForInOut: async (where, paging) => findRows(where, paging),
 };
 
 export default tbatchChain;

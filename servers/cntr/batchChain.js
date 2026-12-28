@@ -56,6 +56,22 @@ function readConditions(query) {
     return { keyword, chainId, jobId, bizCd, useYn };
 }
 
+function readInOutFilters(query) {
+    const connectionStatus = optionalText(query.connectionStatus, '연결상태', 20) || 'all';
+    if (!['all', 'connected', 'unconnected'].includes(connectionStatus)) {
+        throw badRequest('연결상태 값이 올바르지 않습니다.');
+    }
+    return {
+        department: optionalText(query.department, '부서', 255),
+        bizCode: optionalText(query.bizCode, '업무코드', 255),
+        jobName: optionalText(query.jobName, 'Job명', 255),
+        inFileName: optionalText(query.inFileName, 'IN파일명', 255),
+        outFileName: optionalText(query.outFileName, 'OUT파일명', 255),
+        sourceName: optionalText(query.sourceName, '소스명', 255),
+        connectionStatus,
+    };
+}
+
 // 정렬을 보내지 않으면 화면별 기본 정렬(defaults)을 사용
 function readSort(query, defaults) {
     const sort = query.sort === undefined ? defaults.sort : query.sort;
@@ -118,6 +134,34 @@ router.post('/jobflow/upload', express.raw({ type: 'application/octet-stream', l
         res.json(await batchJobFlowUpload.uploadFile(req.body));
     } catch (error) {
         handleError(res, error, '파일을 넣지 못했습니다. 서버 로그를 확인해 주세요.', '배치 선후행 파일 업로드 오류:');
+    }
+});
+
+router.get('/inout', async (req, res) => {
+    try {
+        const { useYn } = readConditions(req.query);
+        res.json(await batchChainFlow.findInOutPage({
+            ...readInOutFilters(req.query),
+            useYn,
+            ...readPaging(req.query),
+        }));
+    } catch (error) {
+        handleError(res, error, '배치 IN/OUT 파일흐름 조회에 실패했습니다.', '배치 IN/OUT 파일흐름 조회 오류:');
+    }
+});
+
+router.get('/inout/export', async (req, res) => {
+    try {
+        const { useYn } = readConditions(req.query);
+        res.json(await batchChainFlow.findInOutPage({
+            ...readInOutFilters(req.query),
+            useYn,
+            page: 1,
+            size: 1,
+            includeAll: true,
+        }));
+    } catch (error) {
+        handleError(res, error, '배치 IN/OUT 파일흐름 엑셀용 조회에 실패했습니다.', '배치 IN/OUT 파일흐름 엑셀용 조회 오류:');
     }
 });
 
