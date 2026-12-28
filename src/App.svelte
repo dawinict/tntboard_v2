@@ -8,6 +8,7 @@
   import type { MenuPage } from "./menus";
   import { isLogged, t } from "./aqtstore";
   import { theme, toggleTheme } from "./theme";
+  import ZoomControl from "./lib/components/ZoomControl.svelte";
   import { onMount } from "svelte";
 
   let currentPage: MenuPage = homePage;
@@ -46,6 +47,7 @@
         <div class="app-logo">T&T Board</div>
         <TopMenu menus={visibleMenus} {currentPage} onSelect={selectPage} />
         <span class="app-date">{$t.com.nowDate} {today}</span>
+        <ZoomControl />
         <button
           type="button"
           class="app-theme"

@@ -273,7 +273,7 @@
             {:else}
               <div
                 class="flex mb-3 border border-gray-100 rounded border-zinc-600 text-zinc-100"
-                style="margin-top: clamp(12px, calc(100vh - 690px), 260px);"
+                style="margin-top: clamp(12px, calc(100 * var(--vh) - 690px), 260px);"
               >
                 <label
                   class="px-3 w-full py-2 border-gray-100 border-r border-l bg-slate-700 border-zinc-600"

@@ -131,7 +131,7 @@
 .ex-history { flex: 1; }
 .ex-link { font-weight: 600; color: var(--blue); }
 .ex-one-line { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ex-output.is-tall { max-height: 50vh; }
+.ex-output.is-tall { max-height: calc(50 * var(--vh)); }
 
 @media (max-width: 1000px) {
   .ex-blocks { overflow: visible; }
@@ -147,7 +147,7 @@
   .ex-btn.is-run { grid-row: 1; grid-column: 3; }
   .ex-input { font-size: var(--f-input); }
   .ex-grid { flex: none; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
-  .ex-panel-body { max-height: 60vh; }
+  .ex-panel-body { max-height: calc(60 * var(--vh)); }
   .ex-table { min-width: 760px; }
   .ex-history .ex-table { min-width: 1000px; }
   .ex-panel.is-full .ex-table { min-width: 950px; } /* 칸이 가장 많은 실행파라메터정보 */

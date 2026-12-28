@@ -33,6 +33,9 @@
   --p-table-side: 24px;  /* 표 맨 왼쪽·맨 오른쪽 여백 */
   --p-list-y: 12px;      /* 목록 줄 위아래 (ListRow) */
   --p-list-x: 20px;      /* 목록 줄 좌우 */
+  /* 화면 크기조절: --zoom 은 지금 배율(1 = 100%, src/screenZoom.js 가 정함), --vh 는 확대해도 창에 맞는 높이 단위(창 높이의 1%) */
+  --zoom: var(--zoom-choice, 1);
+  --vh: calc(1dvh / var(--zoom));
   color-scheme: dark;
   --c-page: 11 11 14;
   --c-card: 23 23 28;
@@ -127,7 +130,8 @@ input[type="checkbox"]:disabled { cursor: not-allowed; }
 /* 상단 메뉴 */
 .app-nav { border-bottom: 1px solid rgb(var(--c-line)); background: rgb(var(--c-page)); }
 .app-nav-inner { display: flex; align-items: center; min-height: 4rem; padding: 0 28px; gap: 28px; }
-.app-logo { flex: none; font-size: var(--f-small-title); font-weight: 800; letter-spacing: -0.02em; }
+/* T&T Board 로고: 예전 모양(명조 계열, 굵은 기울임, 24px)을 유지. 글자색은 라이트 모드에서도 보이도록 화면 글자색을 따름 */
+.app-logo { flex: none; font-family: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif; font-size: 24px; font-style: italic; font-weight: 700; line-height: 32px; }
 .app-menu { display: none; flex: 1; flex-wrap: wrap; align-items: center; gap: 2px; white-space: nowrap; }
 .app-menu > li { position: relative; }
 .app-menu-link { display: block; padding: 8px 14px; border-radius: 10px; color: rgb(var(--c-ink3)); font-size: var(--f-body); font-weight: 600; cursor: pointer; }
@@ -135,7 +139,7 @@ input[type="checkbox"]:disabled { cursor: not-allowed; }
 .app-menu .app-menu-link.is-active { color: rgb(var(--c-ink)); background: rgb(var(--c-soft)); }
 .app-submenu { position: absolute; top: 100%; left: 0; z-index: 50; display: none; min-width: 200px; padding-top: 6px; }
 .app-menu > li:hover .app-submenu, .app-menu > li:has(:focus-visible) .app-submenu { display: block; }
-.app-submenu ul { max-height: calc(100dvh - 5.5rem); overflow-y: auto; padding: 8px; border-radius: 16px; background: rgb(var(--c-menu)); box-shadow: 0 12px 32px rgb(0 0 0 / 0.35); }
+.app-submenu ul { max-height: calc(100 * var(--vh) - 5.5rem); overflow-y: auto; padding: 8px; border-radius: 16px; background: rgb(var(--c-menu)); box-shadow: 0 12px 32px rgb(0 0 0 / 0.35); }
 .app-submenu a { display: block; padding: 9px 12px; border-radius: 10px; color: rgb(var(--c-ink2)); font-size: var(--f-body); font-weight: 500; }
 .app-submenu a:hover, .app-submenu a:focus-visible { background: rgb(var(--c-button-hover)); color: rgb(var(--c-ink)); }
 .app-date { flex: none; margin-left: auto; color: rgb(var(--c-ink3)); font-size: var(--f-label); }
@@ -167,7 +171,7 @@ input[type="checkbox"]:disabled { cursor: not-allowed; }
 
 /* 화면 틀: 다른 화면과 같은 폭·여백 */
 /* 상단 메뉴는 고정하고, 나머지 화면(app-main)이 창 높이에 맞춰집니다. 내용이 넘치면 이 안에서만 스크롤됩니다. */
-.app-shell { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+.app-shell { display: flex; flex-direction: column; height: calc(100 * var(--vh)); overflow: hidden; zoom: var(--zoom); }
 .app-shell > .app-nav { flex: none; }
 .app-main { flex: 1; min-height: 0; overflow: auto; background: rgb(var(--c-page)); }
 .app-main > .mx-auto { width: 100%; max-width: none; padding: 20px 28px; }
@@ -198,7 +202,7 @@ input[type="checkbox"]:disabled { cursor: not-allowed; }
   .fit-tall > :not(:first-child) { margin-top: 8px; }
   .fit-tall > .border.bg-gray-800 { padding: 8px 12px; }
 }
-@media (max-width: 1023px) { .fit-page.fit-lg .fit-row { flex-direction: column; } .fit-page.fit-lg .fit-row > * { flex: none; } .fit-lg aside .fit-body { max-height: 40vh; } }
+@media (max-width: 1023px) { .fit-page.fit-lg .fit-row { flex-direction: column; } .fit-page.fit-lg .fit-row > * { flex: none; } .fit-lg aside .fit-body { max-height: calc(40 * var(--vh)); } }
 /* 폭이 좁으면 배치체인처럼 화면 전체가 스크롤 */
 @media (max-width: 1000px) { .fit-page { height: auto; min-height: 100%; } }
 
@@ -290,7 +294,18 @@ input[type="checkbox"]:disabled { cursor: not-allowed; }
 /* 다크·라이트 전환 아이콘 */
 .app-theme { display: grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: 10px; color: rgb(var(--c-ink3)); }
 .app-theme:hover { background: rgb(var(--c-soft)); color: rgb(var(--c-ink)); }
-@media (max-width: 1180px) { .app-theme { margin-left: auto; } }
+
+/* 화면 크기조절 버튼 (ZoomControl.svelte). 휴대폰은 손가락으로 확대할 수 있고 자리가 좁아 숨기고, 배율도 100% 로 둠 */
+.app-zoom { display: flex; flex: none; align-items: center; margin-right: -20px; border-radius: 10px; background: rgb(var(--c-soft)); color: rgb(var(--c-ink3)); }
+.app-zoom button { min-width: 34px; height: 38px; border-radius: 10px; font-size: var(--f-body); font-weight: 600; }
+.app-zoom .app-zoom-value { min-width: 48px; font-size: var(--f-label); }
+.app-zoom button:hover:not(:disabled) { background: rgb(var(--c-button-hover)); color: rgb(var(--c-ink)); }
+@media (max-width: 1180px) { .app-zoom { margin-left: auto; margin-right: -4px; } }
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
+  :root { --zoom: 1; }
+  .app-zoom { display: none; }
+  .app-theme { margin-left: auto; }
+}
 
 /* 색이 진한 버튼의 글자는 두 모드 모두 흰색 */
 .app-main :is(.bg-blue-500, .bg-blue-600, .bg-blue-700, .bg-sky-500, .bg-sky-600, .bg-sky-700, .bg-red-500, .bg-red-700, .bg-lime-500, .bg-yellow-500, button.bg-lime-600, button.btn-primary, button.bg-gray-300.bg-gray-700),

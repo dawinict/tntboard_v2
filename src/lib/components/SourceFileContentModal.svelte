@@ -176,7 +176,7 @@
     }}
   >
     <section
-      class="pop is-full h-[80vh]"
+      class="pop is-full h-[calc(80*var(--vh))]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="source-file-content-title"

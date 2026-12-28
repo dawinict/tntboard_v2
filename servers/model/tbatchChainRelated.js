@@ -45,6 +45,7 @@ const FILE_TYPE = {
 const fileType = (refType) => FILE_TYPE[refType] ?? String(refType ?? '').toUpperCase();
 
 const SAME_SOURCE = `L.biz_se_cd <=> S.biz_se_cd AND L.src_server <=> S.src_server AND L.tgt_server <=> S.tgt_server`;
+const SAME_SOURCE_2 = `L.src_server <=> S.src_server AND L.tgt_server <=> S.tgt_server`;
 
 // level 0: 찾은 쉘 / 1: 쉘의 참조 / 2: 호출이 가리키는 실제 파일 / 3: 그 파일의 참조
 const RELATED_SQL = `
@@ -82,7 +83,7 @@ const RELATED_SQL = `
           JOIN rsync_terastream_logs L
             ON L.file_ext = 'ts'
            AND L.file_name LIKE CONCAT(REPLACE(S.match_key, '_', '\\\\_'), '\\\\_%')
-           AND ${SAME_SOURCE}
+           AND ${SAME_SOURCE_2}
          WHERE S.ref_type = 'ts_call'
     )
     -- level 0 행은 ref_type 자리에 업무구분, ref_target 자리에 서버쌍을 담아 돌려줌
