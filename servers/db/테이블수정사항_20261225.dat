@@ -77,7 +77,8 @@ SELECT (SELECT COUNT(*) FROM exec_params_value_bak_null) AS before_cnt,
 --   1~4번을 이미 적용한 DB 에서는 이 구역만 실행하세요.
 --   먼저 아래 SHOW TABLES 를 실행하세요. 결과가 1줄 나오면 이미 있는 것이니 CREATE TABLE 은 실행하지 마세요.
 --   테이블 구조만 있습니다. 데이터는 들어 있지 않으니 따로 넣어야 화면에 나옵니다.
---   MariaDB 10.10 이상에서 실행하세요. 더 낮은 버전은 utf8mb4_uca1400_ai_ci 를 몰라서 오류가 납니다.
+--   이미 utf8mb4_uca1400_ai_ci 로 만든 DB 는 CREATE TABLE 대신 아래 한 줄만 실행하세요. (맨 앞의 '-- ' 를 지우고 실행)
+-- ALTER TABLE batch_job_flow CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 -- -------------------------------------------------------------
 SHOW TABLES LIKE 'batch_job_flow';
 
@@ -103,7 +104,7 @@ CREATE TABLE `batch_job_flow` (
   PRIMARY KEY (`flow_id`),
   UNIQUE KEY `uk_batch_job_flow` (`system_id`,`job_nm`),
   KEY `ix_batch_job_flow_job` (`job_nm`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci COMMENT='배치 작업 선후행 (배치분석 엑셀)';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='배치 작업 선후행 (배치분석 엑셀)';
 
 -- -------------------------------------------------------------
 -- 되돌리기 (필요할 때만 앞의 '-- ' 를 지우고 실행. 소스도 이전 버전으로 같이 되돌려야 함)
