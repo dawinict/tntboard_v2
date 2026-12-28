@@ -2,6 +2,7 @@
 -- 테이블 수정사항 (2026-12-25)
 --   바뀐 테이블 2개: exec_params_value, exec_script_params
 --   2차 수정: 스크립트 전용 값(script_id, script_key) 추가
+--   3차 추가(2026-12-28): batch_job_flow 새 테이블 (배치 선후행 화면). 아래 '5. 새 테이블' 구역 참고
 --   대상 DB: MariaDB 10.2 이상
 --
 --   [exec_params_value]
@@ -69,6 +70,40 @@ SELECT (SELECT COUNT(*) FROM exec_params_value_bak_null) AS before_cnt,
 --   ADD COLUMN script_key bigint(20) GENERATED ALWAYS AS (IFNULL(script_id, 0)) STORED COMMENT '중복 방지용 (자동 계산)',
 --   DROP INDEX uk_epv_biz_type,
 --   ADD UNIQUE KEY uk_epv_script_biz_type (script_key, biz_key, param_type);
+
+-- -------------------------------------------------------------
+-- 5. 새 테이블 batch_job_flow (2026-12-28 추가)
+--   배치작업 > 배치 선후행 화면에서 쓰는 테이블입니다.
+--   1~4번을 이미 적용한 DB 에서는 이 구역만 실행하세요.
+--   먼저 아래 SHOW TABLES 를 실행하세요. 결과가 1줄 나오면 이미 있는 것이니 CREATE TABLE 은 실행하지 마세요.
+--   테이블 구조만 있습니다. 데이터는 들어 있지 않으니 따로 넣어야 화면에 나옵니다.
+--   MariaDB 10.10 이상에서 실행하세요. 더 낮은 버전은 utf8mb4_uca1400_ai_ci 를 몰라서 오류가 납니다.
+-- -------------------------------------------------------------
+SHOW TABLES LIKE 'batch_job_flow';
+
+CREATE TABLE `batch_job_flow` (
+  `flow_id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `excel_row_no` int(11) DEFAULT NULL COMMENT '엑셀 행 번호',
+  `system_id` varchar(50) NOT NULL COMMENT '수행시스템',
+  `system_nm` varchar(100) DEFAULT NULL COMMENT '수행시스템한글명',
+  `app_cd` varchar(20) DEFAULT NULL COMMENT '어플리케이션코드',
+  `job_nm` varchar(100) NOT NULL COMMENT '작업명',
+  `job_desc` varchar(500) DEFAULT NULL COMMENT '작업내용',
+  `auto_div` varchar(20) DEFAULT NULL COMMENT '자동화/수시',
+  `parallel_yn` varchar(10) DEFAULT NULL COMMENT '병렬수행여부',
+  `job_cycle` varchar(20) DEFAULT NULL COMMENT '작업주기',
+  `base_day` varchar(50) DEFAULT NULL COMMENT '배치작업기준일',
+  `prev_jobs` text DEFAULT NULL COMMENT '선행작업명 (쉼표로 구분, 공백 없음)',
+  `next_jobs` text DEFAULT NULL COMMENT '후행작업명 (쉼표로 구분, 공백 없음)',
+  `job_path` varchar(300) DEFAULT NULL COMMENT '작업위치주소',
+  `exec_param` varchar(300) DEFAULT NULL COMMENT '실행파라메터',
+  `online_yn` varchar(10) DEFAULT NULL COMMENT '온라인영향여부',
+  `external_yn` varchar(10) DEFAULT NULL COMMENT '대외기관전송여부',
+  `reg_dt` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`flow_id`),
+  UNIQUE KEY `uk_batch_job_flow` (`system_id`,`job_nm`),
+  KEY `ix_batch_job_flow_job` (`job_nm`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci COMMENT='배치 작업 선후행 (배치분석 엑셀)';
 
 -- -------------------------------------------------------------
 -- 되돌리기 (필요할 때만 앞의 '-- ' 를 지우고 실행. 소스도 이전 버전으로 같이 되돌려야 함)
