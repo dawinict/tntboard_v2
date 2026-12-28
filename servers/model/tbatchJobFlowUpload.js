@@ -14,7 +14,7 @@ const COLUMN_BY_TITLE = {
     수행시스템: 'system_id',
     수행시스템한글명: 'system_nm',
     어플리케이션코드: 'app_cd',
-    작업명: 'job_nm',
+    작업명: 'job_id',
     작업내용: 'job_desc',
     '자동화/수시': 'auto_div',
     병렬수행여부: 'parallel_yn',
