@@ -149,7 +149,7 @@ SHOW COLUMNS FROM `batch_job_flow` LIKE 'job_nm';
 --   지우려면: ALTER TABLE 테이블이름 DROP INDEX 인덱스이름;
 -- -------------------------------------------------------------
 SET SESSION lock_wait_timeout = 15;
-ALTER TABLE `batch_chain_step` ADD INDEX IF NOT EXISTS `idx_batch_chain_step_use` (`use_yn`, `chain_id`, `upd_dt`), ALGORITHM=INPLACE, LOCK=NONE;
+ALTER TABLE `batch_chain_step` ADD INDEX IF NOT EXISTS `ix_batch_chain_step_use` (`use_yn`, `chain_id`, `upd_dt`), ALGORITHM=INPLACE, LOCK=NONE;
 ALTER TABLE `rsync_terastream_logs` ADD INDEX IF NOT EXISTS `idx_biz_file_name` (`biz_se_cd`, `file_name`), ALGORITHM=INPLACE, LOCK=NONE;
 
 -- -------------------------------------------------------------
