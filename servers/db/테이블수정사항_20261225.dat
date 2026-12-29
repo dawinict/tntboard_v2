@@ -142,6 +142,17 @@ SHOW COLUMNS FROM `batch_job_flow` LIKE 'job_nm';
 --   CHANGE COLUMN `job_nm` `job_id` varchar(50) NOT NULL COMMENT '작업ID (엑셀의 작업명, 예: mtaaac04.sh)';
 
 -- -------------------------------------------------------------
+-- 8. 배치체인 / 배치체인 파일흐름 / 배치IN/OUT파일흐름 조회용 인덱스 (2026-12-29 추가)
+--   데이터는 바뀌지 않고, 이미 있으면 건너뜁니다. 인덱스만큼 디스크를 더 씁니다.
+--   LOCK=NONE 이라 만드는 동안에도 다른 사람이 조회하고 저장할 수 있습니다.
+--   다른 조회 때문에 15초 안에 시작하지 못하면 오류로 끝납니다. 그때는 잠시 뒤 다시 실행하세요.
+--   지우려면: ALTER TABLE 테이블이름 DROP INDEX 인덱스이름;
+-- -------------------------------------------------------------
+SET SESSION lock_wait_timeout = 15;
+ALTER TABLE `batch_chain_step` ADD INDEX IF NOT EXISTS `idx_batch_chain_step_use` (`use_yn`, `chain_id`, `upd_dt`), ALGORITHM=INPLACE, LOCK=NONE;
+ALTER TABLE `rsync_terastream_logs` ADD INDEX IF NOT EXISTS `idx_biz_file_name` (`biz_se_cd`, `file_name`), ALGORITHM=INPLACE, LOCK=NONE;
+
+-- -------------------------------------------------------------
 -- 되돌리기 (필요할 때만 앞의 '-- ' 를 지우고 실행. 소스도 이전 버전으로 같이 되돌려야 함)
 --   변경 뒤에 등록·수정한 값은 exec_params_value_after_null 에 남습니다.
 -- -------------------------------------------------------------

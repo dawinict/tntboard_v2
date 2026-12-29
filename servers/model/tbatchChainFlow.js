@@ -6,9 +6,16 @@
 // working/24_체인흐름_IN_OUT_조회.sql 의 B 쿼리와 같은 결과를 화면용으로 만듭니다. (스텝 수 제한 없음)
 // =============================================================
 import mondb from '../db/dbconn.js';
-import { FILE_TYPES, buildWhere, countChains, findChains, splitJobIds, toJobKey } from './tbatchChainCommon.js';
+import { FILE_TYPES, buildWhere, findChainPage, splitJobIds, toJobKey } from './tbatchChainCommon.js';
 import batchChain from './tbatchChain.js';
 import batchChainRelated from './tbatchChainRelated.js';
+import { readCandidateChainIds } from './tbatchInOutSearch.js';
+
+// ---------- 배치IN/OUT파일흐름 설정 ----------
+const CHAINS_PER_READ = 50;             // 한 번에 읽는 체인 수
+const PAGE_TIME_LIMIT_MS = 10000;       // 화면 조회가 이 시간을 넘으면 찾은 것까지만 돌려줌 (1000 = 1초)
+const EXPORT_TIME_LIMIT_MS = 60000;     // 엑셀용 조회의 시간 제한
+const EXPORT_MAX_ROWS = 50000;          // 엑셀에 담는 최대 줄 수
 
 // 체인의 스텝. 사용여부 조건은 스텝에도 적용 (B 쿼리의 a.use_yn = 'Y' 와 같음)
 async function findSteps(chainIds, useYn) {
@@ -95,13 +102,8 @@ async function findRowsForChains(chains, useYn) {
     });
 }
 
-async function findRows(where, useYn, paging) {
-    return findRowsForChains(await findChains(where, paging), useYn);
-}
-
-async function findInOutRows(where, paging) {
-    const rows = await batchChain.findRowsForInOut(where, paging);
-    if (!rows.length) return { rows: [], sourceNames: new Map() };
+async function findInOutRows(chainIds) {
+    const rows = await batchChain.findRowsForInOut(chainIds);
 
     const jobIds = rows.flatMap((row) => row.steps.map((step) => step.jobId));
     const sourceDetails = await batchChainRelated.findSourceDetails(jobIds);
@@ -237,6 +239,47 @@ export function buildAdjacentPairs(rows, metadata, businessMetadata, sourceNames
     return pairs;
 }
 
+// 체인 몇 개를 읽어 화면에 보일 인접 Job 쌍으로 바꿈
+async function findPairs(chainIds, filters) {
+    const { rows, sourceNames } = await findInOutRows(chainIds);
+    const steps = rows.flatMap((row) => row.steps);
+    const metadata = await findBatchMetadata(steps.map((step) => step.jobId));
+    const businessMetadata = await findBusinessMetadata(steps.map((step) => step.bizCd));
+    return buildAdjacentPairs(rows, metadata, businessMetadata, sourceNames, filters);
+}
+
+// 여러 체인에 똑같이 나오는 쌍을 한 번만 보여주려고 비교하는 값
+function toPairKey(pair) {
+    const toFileKeys = (files) => files.map((file) => file.trim().toLowerCase()).sort();
+    return JSON.stringify([
+        toJobKey(pair.left.jobId),
+        pair.right ? toJobKey(pair.right.jobId) : null,
+        toFileKeys(pair.sharedFiles),
+        toFileKeys(pair.reverseSharedFiles),
+    ]);
+}
+
+/**
+ * 체인을 앞에서부터 조금씩 읽어, 필요한 수(neededCount)를 넘게 찾으면 멈춤
+ * @returns {Promise<{ pairs: object[], hasMore: boolean, timedOut: boolean }>}
+ *          hasMore: 아직 읽지 않은 체인이 있음 / timedOut: 시간 제한 때문에 멈춤
+ */
+async function collectPairs(filters, neededCount, timeLimitMs) {
+    const deadline = Date.now() + timeLimitMs;
+    const pairsByKey = new Map();
+    for await (const chainIds of readCandidateChainIds(filters, CHAINS_PER_READ)) {
+        const isEnough = pairsByKey.size > neededCount;
+        const timedOut = !isEnough && Date.now() > deadline;
+        if (isEnough || timedOut) return { pairs: [...pairsByKey.values()], hasMore: true, timedOut };
+
+        for (const pair of await findPairs(chainIds, filters)) {
+            const pairKey = toPairKey(pair);
+            if (!pairsByKey.has(pairKey)) pairsByKey.set(pairKey, pair);
+        }
+    }
+    return { pairs: [...pairsByKey.values()], hasMore: false, timedOut: false };
+}
+
 const tbatchChainFlow = {
     /**
      * 체인 목록 1페이지 + 건수 + 각 체인의 스텝별 IN/OUT 파일
@@ -246,46 +289,24 @@ const tbatchChainFlow = {
         const where = await buildWhere({ keyword, chainId, jobId, bizCd, useYn, searchFiles: true });
         if (!where) return { total: 0, totalSteps: 0, page, size, rows: [] };
 
-        const counts = await countChains(where);
-        const rows = await findRows(where, useYn, { sort, dir, page, size });
+        const { chains, ...counts } = await findChainPage(where, { sort, dir, page, size });
+        const rows = await findRowsForChains(chains, useYn);
         return { ...counts, page, size, rows };
     },
-    findInOutPage: async (filters) => {
-        const { useYn = 'Y', page = 1, size = 10, includeAll = false } = filters;
-        // File filters run after resolving the shell's called C/TS sources.
-        const where = await buildWhere({
-            useYn,
-            inOutFilters: { ...filters, inFileName: '', outFileName: '' },
-        });
-        if (!where) return { total: 0, page, size, rows: [] };
-
+    /**
+     * 인접 Job 쌍 1페이지. 요청한 페이지를 채울 만큼만 읽음
+     * @returns {Promise<{ total: number, hasMore: boolean, timedOut: boolean, page: number, size: number, rows: object[] }>}
+     *          total: 지금까지 찾은 수. hasMore 가 true 면 실제로는 더 있을 수 있음
+     */
+    findInOutPage: async ({ useYn = 'Y', page = 1, size = 10, ...filters }) => {
         const start = (page - 1) * size;
-        const pageRows = [];
-        const seenPairs = new Set();
-        let total = 0;
-        for (let candidatePage = 1; ; candidatePage += 1) {
-            const { rows, sourceNames } = await findInOutRows(where, { sort: 'chain', dir: 'asc', page: candidatePage, size: 500 });
-            if (!rows.length) break;
-            const jobIds = rows.flatMap((row) => row.steps.map((step) => step.jobId));
-            const metadata = await findBatchMetadata(jobIds);
-            const bizCodes = rows.flatMap((row) => row.steps.map((step) => step.bizCd));
-            const businessMetadata = await findBusinessMetadata(bizCodes);
-            const batchPairs = buildAdjacentPairs(rows, metadata, businessMetadata, sourceNames, filters);
-            for (const pair of batchPairs) {
-                const pairKey = JSON.stringify([
-                    toJobKey(pair.left.jobId),
-                    pair.right ? toJobKey(pair.right.jobId) : null,
-                    pair.sharedFiles.map((file) => file.trim().toLowerCase()).sort(),
-                    pair.reverseSharedFiles.map((file) => file.trim().toLowerCase()).sort(),
-                ]);
-                if (seenPairs.has(pairKey)) continue;
-                seenPairs.add(pairKey);
-                if (includeAll || (total >= start && pageRows.length < size)) pageRows.push(pair);
-                total += 1;
-            }
-            if (rows.length < 500) break;
-        }
-        return { total, page, size, rows: pageRows };
+        const { pairs, hasMore, timedOut } = await collectPairs({ useYn, ...filters }, start + size, PAGE_TIME_LIMIT_MS);
+        return { total: pairs.length, hasMore, timedOut, page, size, rows: pairs.slice(start, start + size) };
+    },
+    /** 엑셀용. 최대 EXPORT_MAX_ROWS 줄까지. isCut 이 true 면 일부만 담긴 것 */
+    findInOutExport: async (filters) => {
+        const { pairs, hasMore } = await collectPairs(filters, EXPORT_MAX_ROWS, EXPORT_TIME_LIMIT_MS);
+        return { isCut: hasMore || pairs.length > EXPORT_MAX_ROWS, rows: pairs.slice(0, EXPORT_MAX_ROWS) };
     },
 };
 

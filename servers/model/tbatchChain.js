@@ -6,7 +6,7 @@
 // '자세히'의 연관 파일은 tbatchChainRelated.js 에서 처리합니다.
 // =============================================================
 import mondb from '../db/dbconn.js';
-import { buildWhere, countChains, findChains, splitJobIds, toJobKey } from './tbatchChainCommon.js';
+import { buildWhere, findChainPage, splitJobIds, toJobKey } from './tbatchChainCommon.js';
 
 // 스크립트명 목록 → Map(스크립트명 → 업무코드). 수집된 스크립트만 들어 있음
 async function findBizByJob(jobIds) {
@@ -45,8 +45,7 @@ function toStep(step, bizByJob) {
     };
 }
 
-async function findRows(where, paging) {
-    const chains = await findChains(where, paging);
+async function findRows(chains) {
     if (!chains.length) return [];
 
     const steps = await findSteps(chains.map((chain) => chain.chain_id));
@@ -68,11 +67,19 @@ const tbatchChain = {
         const where = await buildWhere({ keyword, chainId, jobId, bizCd, useYn });
         if (!where) return { total: 0, totalSteps: 0, page, size, rows: [] };
 
-        const counts = await countChains(where);
-        const rows = await findRows(where, { sort, dir, page, size });
+        const { chains, ...counts } = await findChainPage(where, { sort, dir, page, size });
+        const rows = await findRows(chains);
         return { ...counts, page, size, rows };
     },
-    findRowsForInOut: async (where, paging) => findRows(where, paging),
+    /** 체인ID 목록 → 체인마다 전체 스텝 (배치IN/OUT파일흐름에서 사용) */
+    findRowsForInOut: async (chainIds) => {
+        const steps = await findSteps(chainIds);
+        const bizByJob = await findBizByJob(steps.map((step) => step.job_id));
+        return chainIds.map((chainId) => ({
+            chainId,
+            steps: steps.filter((step) => step.chain_id === chainId).map((step) => toStep(step, bizByJob)),
+        }));
+    },
 };
 
 export default tbatchChain;

@@ -10,6 +10,7 @@
   export let total: number; // 조건에 맞는 전체 체인 수
   export let rowCount: number; // 지금 화면에 보이는 체인 수
   export let numbered = false; // true: 1 2 3 … 9 번호 버튼 / false: "1 / 9"
+  export let hasMore = false; // true: total 보다 더 있을 수 있음 ("총 N개 이상")
   /** 다른 페이지로 이동할 때 부르는 함수 */
   export let onMove: (nextPage: number) => void;
 
@@ -24,7 +25,7 @@
 </script>
 
 <footer class="bc-pager">
-  <span>{firstNo}–{lastNo} / 총 {total}개</span>
+  <span>{firstNo}–{lastNo} / 총 {total}개{hasMore ? " 이상" : ""}</span>
   <div>
     <button type="button" disabled={page === 1} on:click={() => move(1)} aria-label="처음">«</button>
     <button type="button" disabled={page === 1} on:click={() => move(page - 1)} aria-label="이전">‹</button>

@@ -50,82 +50,6 @@ async function findJobIdsByBiz(bizCd) {
     return rows.map((row) => row.file_name);
 }
 
-const MASTER_SEARCH_COLUMNS = {
-    department: ['COALESCE(BIZ.option_value1, M.div_cd)', 'DEPT.code_nm'],
-    bizCode: ['M.biz_se_cd', 'BIZ.code_nm'],
-    jobName: ['M.JOB_ID', 'M.JOB_NAME'],
-};
-
-async function findJobIdsByMasterField(field, keyword) {
-    const columns = MASTER_SEARCH_COLUMNS[field];
-    if (!columns) throw new Error(`Unknown batch-job search field: ${field}`);
-    const rows = await mondb.query(
-        `SELECT DISTINCT M.JOB_ID AS jobId
-           FROM batch_job_mst M
-           LEFT JOIN com_code BIZ
-             ON BIZ.parent_cd = 'bizDiv'
-            AND BIZ.code_id COLLATE utf8mb4_uca1400_ai_ci = M.biz_se_cd COLLATE utf8mb4_uca1400_ai_ci
-            AND BIZ.del_yn = 'N'
-           LEFT JOIN com_code DEPT
-             ON DEPT.parent_cd = 'divCd'
-            AND DEPT.code_id COLLATE utf8mb4_uca1400_ai_ci = COALESCE(BIZ.option_value1, M.div_cd) COLLATE utf8mb4_uca1400_ai_ci
-            AND DEPT.del_yn = 'N'
-          WHERE (${columns.map((column) => `${column} LIKE ?`).join(' OR ')})`,
-        columns.map(() => likeContains(keyword)),
-    );
-    const jobIds = rows.map((row) => row.jobId);
-    if (field === 'department') {
-        const sourceRows = await mondb.query(
-            `SELECT DISTINCT L.file_name AS jobId
-               FROM rsync_terastream_logs L
-               LEFT JOIN com_code BIZ
-                 ON BIZ.parent_cd = 'bizDiv'
-                AND BIZ.code_id COLLATE utf8mb4_uca1400_ai_ci = L.biz_se_cd COLLATE utf8mb4_uca1400_ai_ci
-                AND BIZ.del_yn = 'N'
-               LEFT JOIN com_code DEPT
-                 ON DEPT.parent_cd = 'divCd'
-                AND DEPT.code_id COLLATE utf8mb4_uca1400_ai_ci = BIZ.option_value1 COLLATE utf8mb4_uca1400_ai_ci
-                AND DEPT.del_yn = 'N'
-              WHERE (BIZ.option_value1 LIKE ? OR DEPT.code_nm LIKE ?)`,
-            [likeContains(keyword), likeContains(keyword)],
-        );
-        jobIds.push(...sourceRows.map((row) => row.jobId));
-    }
-    if (field === 'bizCode') {
-        const sourceRows = await mondb.query(
-            `SELECT DISTINCT L.file_name AS jobId
-               FROM rsync_terastream_logs L
-               LEFT JOIN com_code BIZ
-                 ON BIZ.parent_cd = 'bizDiv'
-                AND BIZ.code_id COLLATE utf8mb4_uca1400_ai_ci = L.biz_se_cd COLLATE utf8mb4_uca1400_ai_ci
-                AND BIZ.del_yn = 'N'
-              WHERE (L.biz_se_cd LIKE ? OR BIZ.code_nm LIKE ?)`,
-            [likeContains(keyword), likeContains(keyword)],
-        );
-        jobIds.push(...sourceRows.map((row) => row.jobId));
-    }
-    if (field === 'jobName') {
-        const sourceRows = await mondb.query(
-            'SELECT DISTINCT file_name FROM rsync_terastream_logs WHERE file_name LIKE ?',
-            [likeContains(keyword)],
-        );
-        jobIds.push(...sourceRows.map((row) => row.file_name));
-    }
-    return [...new Set(jobIds)];
-}
-
-async function findJobIdsByFileType(refType, keyword) {
-    const rows = await mondb.query(
-        `SELECT DISTINCT L.file_name
-           FROM rsync_terastream_deps D
-           JOIN rsync_terastream_logs L ON L.id = D.log_id
-          WHERE D.ref_type = ?
-            AND (D.ref_target LIKE ? OR SUBSTRING_INDEX(D.ref_target, '/', -1) LIKE ?)`,
-        [refType, likeContains(keyword), likeContains(keyword)],
-    );
-    return rows.map((row) => row.file_name);
-}
-
 // 입력·출력 파일명에 검색어가 들어 있는 스크립트명 목록. 폴더 이름은 빼고 맨 뒤 파일 이름만 비교
 async function findJobIdsByFile(keyword) {
     const rows = await mondb.query(
@@ -157,7 +81,7 @@ async function buildKeywordCondition(keyword, searchFiles) {
  * searchFiles: true 면 검색어로 입력·출력 파일명도 찾음 (파일흐름 화면)
  * @returns {Promise<{ sql: string, params: any[] } | null>} null 이면 맞는 체인이 없음 (업무코드에 수집된 스크립트가 없을 때)
  */
-export async function buildWhere({ keyword, chainId, jobId, bizCd, useYn, inOutFilters, searchFiles = false }) {
+export async function buildWhere({ keyword, chainId, jobId, bizCd, useYn, searchFiles = false }) {
     const conditions = [];
     const params = [];
     function add(sql, ...values) {
@@ -177,52 +101,30 @@ export async function buildWhere({ keyword, chainId, jobId, bizCd, useYn, inOutF
         if (!bizJobIds.length) return null;
         add(`chain_id IN (${CHAINS_WITH_JOB} IN (?))`, bizJobIds);
     }
-    if (inOutFilters) {
-        // 소스명은 참조 파일을 해석한 뒤 결과 쌍 단위로 필터링합니다.
-        const fields = [
-            ['department', inOutFilters.department],
-            ['bizCode', inOutFilters.bizCode],
-            ['jobName', inOutFilters.jobName],
-        ];
-        for (const [field, value] of fields) {
-            if (!value) continue;
-            const jobIds = await findJobIdsByMasterField(field, value);
-            if (!jobIds.length) return null;
-            const useCondition = useYn ? ' AND use_yn = ?' : '';
-            add(`chain_id IN (${CHAINS_WITH_JOB} IN (?)${useCondition})`, jobIds, ...(useYn ? [useYn] : []));
-        }
-        for (const [refType, value] of [['in_file', inOutFilters.inFileName], ['out_file', inOutFilters.outFileName]]) {
-            if (!value) continue;
-            const jobIds = await findJobIdsByFileType(refType, value);
-            if (!jobIds.length) return null;
-            const useCondition = useYn ? ' AND use_yn = ?' : '';
-            add(`chain_id IN (${CHAINS_WITH_JOB} IN (?)${useCondition})`, jobIds, ...(useYn ? [useYn] : []));
-        }
-    }
     return { sql: conditions.length ? `WHERE ${conditions.join(' AND ')}` : '', params };
 }
 
-/** 조건에 맞는 전체 체인 수 / 스텝 수 (화면 상단 "체인 N개 · 스텝 N개"와 페이지 이동에 사용) */
-export async function countChains(where) {
-    const [counts] = await mondb.query(
-        `SELECT COUNT(DISTINCT chain_id) AS total, COUNT(*) AS total_steps FROM batch_chain_step ${where.sql}`,
-        where.params,
-    );
-    return { total: Number(counts?.total ?? 0), totalSteps: Number(counts?.total_steps ?? 0) };
-}
-
-/** 정렬한 체인 목록 중 현재 페이지. 값이 같을 때는 체인ID 순으로 고정해 페이지마다 순서가 흔들리지 않게 함 */
-export async function findChains(where, { sort, dir, page, size }) {
+/**
+ * 정렬한 체인 목록 중 현재 페이지 + 전체 체인 수 / 스텝 수 (화면 상단 "체인 N개 · 스텝 N개"와 페이지 이동에 사용)
+ * 건수와 목록을 따로 조회하면 큰 테이블을 두 번 읽게 되어, 체인마다 1줄인 목록을 한 번만 조회해 함께 계산합니다.
+ * 값이 같을 때는 체인ID 순으로 고정해 페이지마다 순서가 흔들리지 않게 함
+ */
+export async function findChainPage(where, { sort, dir, page, size }) {
     const orderColumn = SORT_COLUMNS[sort] ?? SORT_COLUMNS.chain;
     const orderDirection = dir === 'asc' ? 'ASC' : 'DESC';
-    return mondb.query(
+    const allChains = await mondb.query(
         `SELECT chain_id,
                 COUNT(*)    AS step_cnt,
                 MAX(upd_dt) AS last_upd_dt
            FROM batch_chain_step ${where.sql}
           GROUP BY chain_id
-          ORDER BY ${orderColumn} ${orderDirection}, chain_id ASC
-          LIMIT ? OFFSET ?`,
-        [...where.params, size, (page - 1) * size],
+          ORDER BY ${orderColumn} ${orderDirection}, chain_id ASC`,
+        where.params,
     );
+    const start = (page - 1) * size;
+    return {
+        total: allChains.length,
+        totalSteps: allChains.reduce((sum, chain) => sum + Number(chain.step_cnt), 0),
+        chains: allChains.slice(start, start + size),
+    };
 }

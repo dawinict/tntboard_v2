@@ -153,13 +153,7 @@ router.get('/inout', async (req, res) => {
 router.get('/inout/export', async (req, res) => {
     try {
         const { useYn } = readConditions(req.query);
-        res.json(await batchChainFlow.findInOutPage({
-            ...readInOutFilters(req.query),
-            useYn,
-            page: 1,
-            size: 1,
-            includeAll: true,
-        }));
+        res.json(await batchChainFlow.findInOutExport({ ...readInOutFilters(req.query), useYn }));
     } catch (error) {
         handleError(res, error, '배치 IN/OUT 파일흐름 엑셀용 조회에 실패했습니다.', '배치 IN/OUT 파일흐름 엑셀용 조회 오류:');
     }

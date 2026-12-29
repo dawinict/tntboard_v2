@@ -27,7 +27,7 @@
     left: FlowSide;
     right: FlowSide | null;
   };
-  type PageResult = { total: number; page: number; size: number; rows: FlowPair[] };
+  type PageResult = { total: number; hasMore: boolean; timedOut: boolean; page: number; size: number; rows: FlowPair[] };
   type SearchConditions = {
     department: string;
     bizCode: string;
@@ -62,6 +62,7 @@
   let exporting = false;
   let errorMessage = "";
   let exportErrorMessage = "";
+  let exportNotice = "";
   let lastRequestNo = 0;
   let appliedQuery = new URLSearchParams();
   let listElement: HTMLDivElement;
@@ -118,6 +119,7 @@
     if (exporting || !result?.total) return;
     exporting = true;
     exportErrorMessage = "";
+    exportNotice = "";
     try {
       const query = new URLSearchParams(appliedQuery);
       query.delete("page");
@@ -159,6 +161,7 @@
       const now = new Date();
       const date = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
       XLSX.writeFile(workbook, `배치IN_OUT파일흐름_${date}.xlsx`);
+      if (body.isCut) exportNotice = `데이터가 많아 앞의 ${pairs.length}개만 엑셀에 담았습니다. 검색조건을 더 넣으면 나머지도 받을 수 있습니다.`;
     } catch (error) {
       exportErrorMessage = error instanceof Error ? error.message : "엑셀 다운로드에 실패했습니다.";
     } finally {
@@ -184,7 +187,7 @@
   <header>
     <h1 class="bc-title">배치IN/OUT파일흐름</h1>
     <p class="bc-sum">
-      {#if result}<b>표시 Job 흐름 {result.total}개</b> · {/if}
+      {#if result}<b>표시 Job 흐름 {result.total}개{result.hasMore ? " 이상" : ""}</b> · {/if}
       체인 순서에 따라 인접 Job을 파일 연결 여부와 관계없이 표시합니다.
     </p>
   </header>
@@ -259,6 +262,16 @@
     </div>
   {/if}
 
+  {#if exportNotice}
+    <div class="bc-error" role="status"><span>{exportNotice}</span></div>
+  {/if}
+
+  {#if result?.timedOut}
+    <div class="bc-error" role="status">
+      <span>데이터가 많아 앞부분만 찾은 결과입니다. 검색조건을 더 넣어 주세요.</span>
+    </div>
+  {/if}
+
   {#if errorMessage}
     <div class="bc-error" role="alert">
       <span>{errorMessage}</span>
@@ -327,6 +340,7 @@
     total={result?.total ?? 0}
     rowCount={result?.rows.length ?? 0}
     numbered={true}
+    hasMore={result?.hasMore ?? false}
     onMove={movePage}
   />
 </section>
