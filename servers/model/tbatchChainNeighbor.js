@@ -2,7 +2,7 @@
 // tbatchChainNeighbor.js — 배치 작업 목록과, 작업 1개의 선행 / 후행 작업 조회
 //
 // 화면: 배치 선후행 (src/lib/BatchChainNeighbor.svelte)
-// 테이블: batch_job_flow — 배치분석 엑셀의 한 줄이 한 행 (만드는 SQL: servers/db/테이블수정사항_20261225.dat 의 5번 구역)
+// 테이블: batch_job_flow — 배치분석 엑셀의 한 줄이 한 행 (만드는 SQL: servers/db/작업일지_20261229.txt 의 [5])
 //   job_id = 작업명(예: mtaaac04.sh). batch_chain_step.job_id 와 같은 모양입니다.
 //   prev_jobs(선행작업명), next_jobs(후행작업명) 에는 작업명이 쉼표로 이어져 있습니다.
 // 선행 = 그 작업의 prev_jobs + 그 작업을 next_jobs 에 적은 작업 (후행은 반대).

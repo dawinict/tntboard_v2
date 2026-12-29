@@ -90,11 +90,24 @@
 =============================================================
  4. 실행할 SQL
 =============================================================
- - servers/db/테이블수정사항_20261225.dat 의 내용을 옮긴 것입니다.
-   (작업ID 설명글에 있던 작업명 예시만 뺐습니다. 구조는 같습니다.)
+ - 대상 DB: MariaDB 10.2 이상
  - 이 파일을 통째로 실행하지 말고, 필요한 문장만 하나씩 복사해서 실행하세요.
  - 오류가 나면 멈추고, 다음 문장을 실행하지 마세요.
  - [2], [3] 은 한 번만 실행합니다.
+ - script_id 가 없던 이전 버전의 SQL 을 이미 실행한 DB 라면,
+   [2], [3] 대신 [4] 아래의 '추가 변경' 만 실행하세요.
+
+ [1]~[4] 로 바뀌는 내용
+   exec_params_value
+     biz_se_cd   필수(NOT NULL) -> NULL 허용 (NULL = 모든 업무 공통 값)
+     id          추가. 자동 증가 번호, 새 기본키 (기존 기본키 biz_se_cd + param_type 은 제거)
+     biz_key     추가. NULL 을 '' 로 바꾼 자동 계산 컬럼 (직접 입력하지 않음)
+     script_id   추가. 값을 쓸 스크립트 (NULL = 모든 스크립트, 번호가 있으면 그 스크립트에서만 사용)
+     script_key  추가. NULL 을 0 으로 바꾼 자동 계산 컬럼 (직접 입력하지 않음)
+     uk_epv_script_biz_type (script_key, biz_key, param_type)
+                 추가. 같은 스크립트/업무/유형이 두 번 등록되지 않게 함
+   exec_script_params
+     fk_esp_parent  참조키 제거
 
 SET NAMES utf8mb4;
 
@@ -105,7 +118,7 @@ SELECT VERSION() AS version, DATABASE() AS db_name;
 
 -- id, biz_key, script_id 가 모두 없으면 : 2, 3 을 실행
 -- id, biz_key 는 있고 script_id 가 없으면 : 2, 3 은 건너뛰고 아래 '추가 변경' 만 실행
--- script_id 가 이미 있으면               : 모두 반영된 상태이니 아무것도 실행하지 마세요
+-- script_id 가 이미 있으면               : [1]~[4] 는 이미 반영된 상태이니 2, 3 과 추가 변경을 실행하지 마세요
 SHOW CREATE TABLE exec_params_value;
 
 -- 참조키 이름이 fk_esp_parent 가 아니면 3 의 이름을 바꿔 주세요. 결과가 없으면 3 의 두 번째 문장은 건너뛰세요.
