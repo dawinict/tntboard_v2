@@ -29,8 +29,6 @@
 
   let errorMessage = "";
   let infoMessage = "";
-  let pending = 0;
-  $: busy = pending > 0;
 
   // ---------- 등록/수정 팝업 (세 테이블 공용) ----------
   let formKind: Kind | null = null;
@@ -63,15 +61,10 @@
   $: allValuesChecked = values.length > 0 && values.every((v) => checkedValues.has(v.id));
 
   async function request<T>(url: string, init?: RequestInit): Promise<T> {
-    pending += 1;
-    try {
-      const response = await fetch(`${$rooturl}/execscript${url}`, init);
-      const body = await response.json().catch(() => null);
-      if (!response.ok) throw Object.assign(new Error(body?.message ?? "요청에 실패했습니다."), { errors: body?.errors });
-      return body as T;
-    } finally {
-      pending -= 1;
-    }
+    const response = await fetch(`${$rooturl}/execscript${url}`, init);
+    const body = await response.json().catch(() => null);
+    if (!response.ok) throw Object.assign(new Error(body?.message ?? "요청에 실패했습니다."), { errors: body?.errors });
+    return body as T;
   }
   const jsonInit = (method: string, body: unknown): RequestInit => ({
     method,
@@ -590,14 +583,6 @@ TAB,path,/home/asis-src/02_TAB
           <button type="submit" class="pop-btn is-primary" disabled={saving}>{saving ? "저장 중..." : form.id ? "수정" : "등록"}</button>
         </footer>
       </form>
-    </div>
-  {/if}
-  {#if busy}
-    <div class="ex-overlay is-busy" role="status" aria-live="polite">
-      <div class="ex-busy">
-        <span class="animate-spin"></span>
-        처리 중입니다...
-      </div>
     </div>
   {/if}
 </section>

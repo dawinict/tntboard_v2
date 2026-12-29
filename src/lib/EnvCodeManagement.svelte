@@ -87,20 +87,11 @@
   // 원본경로 추천값: 환경경로 + 원본코드의 $$[...] 뒤 경로
   $: expectedPath = parsedCode && /^(?:\/[^\s/]+)+$/.test(form.env_name.trim()) ? form.env_name.trim() + parsedCode.suffix : "";
 
-  // 서버 요청이 하나라도 진행 중이면 로딩창을 띄움
-  let pending = 0;
-  $: busy = pending > 0;
-
   async function request<T>(url: string, init?: RequestInit): Promise<T> {
-    pending += 1;
-    try {
-      const response = await fetch(url, init);
-      const body = await response.json().catch(() => null);
-      if (!response.ok) throw Object.assign(new Error(body?.message ?? "요청에 실패했습니다."), { errors: body?.errors });
-      return body as T;
-    } finally {
-      pending -= 1;
-    }
+    const response = await fetch(url, init);
+    const body = await response.json().catch(() => null);
+    if (!response.ok) throw Object.assign(new Error(body?.message ?? "요청에 실패했습니다."), { errors: body?.errors });
+    return body as T;
   }
 
   async function load() {
@@ -300,15 +291,6 @@
   - 화면 높이 고정: 표 영역이 남는 높이를 모두 차지하고 그 안에서만 스크롤
   - 상단 메뉴(nav) 높이 h-16(4rem)+테두리 → 4.25rem 을 뺌
 -->
-{#if busy}
-  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50" role="status" aria-live="polite">
-    <div class="flex items-center gap-3 rounded-lg border border-gray-600 bg-gray-800 px-6 py-4 text-sm text-gray-100 shadow-xl">
-      <span class="h-5 w-5 animate-spin rounded-full border-2 border-gray-500 border-t-sky-400"></span>
-      처리 중입니다...
-    </div>
-  </div>
-{/if}
-
 <section class="mx-auto flex h-full w-[96%] flex-col gap-2 py-2 text-gray-100">
   <!-- 제목 + 건수 -->
   <header class="flex flex-none items-center justify-between gap-3">

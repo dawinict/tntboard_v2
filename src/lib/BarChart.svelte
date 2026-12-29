@@ -3,6 +3,7 @@
   import ChartDataLabels from "chartjs-plugin-datalabels";
   import { onMount, onDestroy } from "svelte";
   import { rooturl, intlMs, t } from "../aqtstore";
+  import { WITHOUT_LOADING } from "../loading";
   import { theme, themeColor } from "../theme";
   // 플러그인 등록
   Chart.register(ChartDataLabels);
@@ -98,13 +99,13 @@
     const rdata = await getData();
     chartDraw(rdata);
   }
-  async function getData() {
+  async function getData(fetchOptions = undefined) {
     let service = "";
     if (page === "S") service = "/dashboard/perftest_list";
     else if (page === "D") service = "/dashboard/datatr_list";
     else if (page === "M") service = "/dashboard/datatr_checkres";
 
-    const res = await fetch($rooturl + service);
+    const res = await fetch($rooturl + service, fetchOptions);
     if (res.ok) return await res.json();
     else throw new Error(res.statusText);
   }
@@ -228,7 +229,7 @@
   }
 
   const interval = setInterval(async () => {
-    const rdata = await getData();
+    const rdata = await getData(WITHOUT_LOADING); // 자동 새로고침 때는 로딩창을 띄우지 않음
     chartDraw(rdata);
   }, $intlMs);
 

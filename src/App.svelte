@@ -9,6 +9,8 @@
   import { isLogged, t } from "./aqtstore";
   import { theme, toggleTheme } from "./theme";
   import ZoomControl from "./lib/components/ZoomControl.svelte";
+  import LoadingWindow from "./lib/components/LoadingWindow.svelte";
+  import { forgetOldScreenRequests } from "./loading";
   import { onMount } from "svelte";
 
   let currentPage: MenuPage = homePage;
@@ -18,6 +20,7 @@
   $: visibleMenus = menus.filter((menu) => !menu.adminOnly || $isLogged === 1);
 
   function selectPage(page: MenuPage) {
+    if (page !== currentPage) forgetOldScreenRequests();
     currentPage = page;
   }
 
@@ -36,6 +39,8 @@
     today = getToDate();
   });
 </script>
+
+<LoadingWindow />
 
 <!-- {#if !$isLogged} -->
 {#if $isLogged === null}

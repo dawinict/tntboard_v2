@@ -3,6 +3,7 @@
   import { onMount, onDestroy } from "svelte";
   import ChartDataLabels from "chartjs-plugin-datalabels";
   import { rooturl, intlMs, t } from "../aqtstore";
+  import { WITHOUT_LOADING } from "../loading";
   import { theme, themeColor } from "../theme";
   // 플러그인 등록
   Chart.register(ChartDataLabels);
@@ -94,18 +95,18 @@
       // plugins:[marginLegend],
     },
   };
-  export async function parentCall() {
-    const rdata = await getData();
+  export async function parentCall(fetchOptions = undefined) {
+    const rdata = await getData(fetchOptions);
     chartDraw(rdata);
   }
-  async function getData() {
+  async function getData(fetchOptions = undefined) {
     let service = "";
     if (page === "S") service = "/dashboard/perftest_checkres";
     if (page === "P")
       service = "/performcomposit/perfcomp_checkres?tid=" + selData.tid;
     if (page === "T")
       service = "/testcomposit/testcomp_checkres?tid=" + selData.tid;
-    const res = await fetch($rooturl + service);
+    const res = await fetch($rooturl + service, fetchOptions);
     if (res.ok) return await res.json();
     else throw new Error(res.statusText);
   }
@@ -158,7 +159,7 @@
     await parentCall();
   });
 
-  const interval = setInterval(parentCall, $intlMs);
+  const interval = setInterval(() => parentCall(WITHOUT_LOADING), $intlMs); // 자동 새로고침 때는 로딩창을 띄우지 않음
 
   if(page !== "S")clearInterval(interval);
   onDestroy(() => clearInterval(interval));

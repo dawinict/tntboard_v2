@@ -2,6 +2,7 @@
   import DonutChart from "../lib/DonutChart.svelte";
   import { onMount, onDestroy } from "svelte";
   import { rooturl, intlMs } from "../aqtstore";
+  import { WITHOUT_LOADING } from "../loading";
   import TransformBoardDetail from "./TransformBoardDetail.svelte";
 
   let rdata;
@@ -59,9 +60,9 @@
     else throw new Error(transformboard.statusText);
   }
   // 차트 데이타
-  async function getDataList() {
+  async function getDataList(fetchOptions?: RequestInit) {
     let transformboardlist = "/transformboard/transbo_list?mid=" + rdata[0].mid;
-    const transformboardList = await fetch($rooturl + transformboardlist);
+    const transformboardList = await fetch($rooturl + transformboardlist, fetchOptions);
     //console.log(+transformboardList);
 
     if (transformboardList.ok) return await transformboardList.json();
@@ -185,7 +186,7 @@
     updateTime();
     const timeInterval = setInterval(updateTime, $intlMs);
     const datainterval = setInterval(async () => {
-      chardata = await getDataList();
+      chardata = await getDataList(WITHOUT_LOADING); // 자동 새로고침 때는 로딩창을 띄우지 않음
     }, $intlMs);
 
     return () => {
