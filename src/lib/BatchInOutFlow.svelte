@@ -409,21 +409,32 @@
   }
 
   .io-search-button {
+    justify-self: start;
+    min-width: var(--w-button);
     height: var(--h-button);
     padding: 2px var(--p-button);
     border-radius: var(--r-button);
     background: #3182f6;
     color: #fff;
+    font-size: var(--f-body);
     font-weight: 600;
+    line-height: 1.252;
+    white-space: nowrap;
   }
 
   .io-export-button {
+    grid-column: 6;
+    justify-self: end;
+    min-width: var(--w-button);
     height: var(--h-button);
     padding: 2px var(--p-button);
     border-radius: var(--r-button);
     background: #15803d;
     color: #fff;
+    font-size: var(--f-body);
     font-weight: 600;
+    line-height: 1.252;
+    white-space: nowrap;
   }
 
   .io-export-button:disabled {
