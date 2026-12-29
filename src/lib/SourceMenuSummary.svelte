@@ -18,6 +18,8 @@
   let rows: SummaryRow[] = [];
   let loading = false;
   let errorMessage = "";
+  let countedAt = ""; // 서버가 건수를 센 시각
+  let isOld = false; // 소스가 바뀌어 서버가 새로 세는 중이면 true
   $: totals = rows.reduce(
     (sum, row) => ({
       sh_count: sum.sh_count + Number(row.sh_count),
@@ -42,8 +44,10 @@
       const response = await fetch(`${$rooturl}/dependencytrace/summary`);
       const body = await response.json();
       if (!response.ok) throw new Error(body.message || response.statusText);
-      if (!Array.isArray(body)) throw new Error("파일 요약 응답 형식이 올바르지 않습니다.");
-      rows = body as SummaryRow[];
+      if (!Array.isArray(body.rows)) throw new Error("파일 요약 응답 형식이 올바르지 않습니다.");
+      rows = body.rows as SummaryRow[];
+      countedAt = body.countedAt ? new Date(body.countedAt).toLocaleString() : "";
+      isOld = body.isOld;
     } catch (error) {
       errorMessage = error instanceof Error
         ? error.message
@@ -96,6 +100,11 @@
     {:else if loading}
       <p class="rounded bg-gray-800 p-8 text-center text-gray-300">파일 수를 집계하고 있습니다...</p>
     {:else if rows.length}
+      {#if isOld}
+        <p class="mb-3 text-sm text-yellow-200" role="status">
+          소스가 바뀌어 건수를 새로 세고 있습니다. 지금 숫자는 {countedAt} 기준입니다. 잠시 뒤 화면을 다시 열어 주세요.
+        </p>
+      {/if}
       <div class="fit-body overflow-x-auto rounded-lg border border-gray-600">
         <table class="w-full border-collapse text-left text-sm">
           <thead class="bg-gray-800 text-gray-100">

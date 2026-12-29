@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import * as XLSX from 'xlsx';
 import tdependencyTrace from '../model/tdependencyTrace.js';
+import { findSourceSummary } from '../model/tsourceSummary.js';
 
 const router = Router();
 const TOP_DOWN_EXPORT_BATCH_SIZE = 500;
@@ -62,8 +63,7 @@ router.get('/servers', async (req, res) => {
 
 router.get('/summary', async (req, res) => {
     try {
-        const rows = await tdependencyTrace.findBusinessCodeSummary();
-        res.json(rows);
+        res.json(await findSourceSummary());
     } catch (err) {
         console.error('소스 분석 메뉴 요약 조회 오류:', err);
         res.status(500).json({ message: '소스 분석 메뉴 요약 조회에 실패했습니다.' });

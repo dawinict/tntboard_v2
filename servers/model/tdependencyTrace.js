@@ -269,65 +269,6 @@ const tdependencyTrace = {
         return rows;
     },
 
-    findBusinessCodeSummary: async () => {
-        const rows = await mondb.query(`
-            SELECT
-                BIZ.code_id AS biz_se_cd,
-                BIZ.code_nm AS biz_se_nm,
-                DEPT.code_nm AS dept_se_nm,
-                COALESCE(SOURCE_COUNTS.sh_count, 0) AS sh_count,
-                COALESCE(SOURCE_COUNTS.ts_count, 0) AS ts_count,
-                COALESCE(SOURCE_COUNTS.cp_count, 0) AS cp_count,
-                COALESCE(SOURCE_COUNTS.sqc_count, 0) AS sqc_count,
-                COALESCE(BATCH_COUNTS.jas_count, 0) AS jas_count,
-                COALESCE(FILE_COUNTS.file_count, 0) AS file_count
-            FROM com_code BIZ
-            LEFT JOIN com_code DEPT
-              ON DEPT.parent_cd = 'divCd'
-             AND DEPT.code_id = BIZ.option_value1
-             AND DEPT.use_yn = 'Y'
-             AND DEPT.del_yn = 'N'
-            LEFT JOIN (
-                SELECT
-                    L.biz_se_cd,
-                    COUNT(DISTINCT CASE WHEN LOWER(L.file_ext) = 'sh' THEN L.id END) AS sh_count,
-                    COUNT(DISTINCT CASE WHEN LOWER(L.file_ext) = 'ts' THEN L.id END) AS ts_count,
-                    COUNT(DISTINCT CASE WHEN LOWER(L.file_ext) = 'cp' THEN L.id END) AS cp_count,
-                    COUNT(DISTINCT CASE WHEN LOWER(L.file_ext) = 'sqc' THEN L.id END) AS sqc_count
-                FROM rsync_terastream_logs L
-                WHERE LOWER(L.file_ext) IN ('sh', 'ts', 'cp', 'sqc')
-                GROUP BY L.biz_se_cd
-            ) SOURCE_COUNTS
-              ON SOURCE_COUNTS.biz_se_cd = BIZ.code_id COLLATE utf8mb4_general_ci
-            LEFT JOIN (
-                SELECT
-                    M.biz_se_cd,
-                    COUNT(DISTINCT M.JOB_ID) AS jas_count
-                FROM batch_job_mst M
-                GROUP BY M.biz_se_cd
-            ) BATCH_COUNTS
-              ON BATCH_COUNTS.biz_se_cd = BIZ.code_id COLLATE utf8mb4_general_ci
-            LEFT JOIN (
-                SELECT
-                    L.biz_se_cd,
-                    COUNT(DISTINCT BINARY D.ref_target) AS file_count
-                FROM rsync_terastream_deps D
-                JOIN rsync_terastream_logs L
-                  ON L.id = D.log_id
-                WHERE D.ref_type IN ('in_file', 'out_file')
-                  AND D.ref_target IS NOT NULL
-                  AND TRIM(D.ref_target) <> ''
-                GROUP BY L.biz_se_cd
-            ) FILE_COUNTS
-              ON FILE_COUNTS.biz_se_cd = BIZ.code_id COLLATE utf8mb4_general_ci
-            WHERE BIZ.parent_cd = 'bizDiv'
-              AND BIZ.use_yn = 'Y'
-              AND BIZ.del_yn = 'N'
-            ORDER BY DEPT.code_nm, BIZ.code_nm, BIZ.code_id
-        `);
-        return rows;
-    },
-
     findReferenceTypes: async () => {
         const rows = await mondb.query(`
             SELECT DISTINCT ref_type AS refType

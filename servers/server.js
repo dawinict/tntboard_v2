@@ -26,6 +26,7 @@ import batchChain from './cntr/batchChain.js';
 import envCode from './cntr/envCode.js';
 import execScript from './cntr/execScript.js';
 import { sqlRequestContext } from './db/sqlLogging.js';
+import { prepareSourceSummary } from './model/tsourceSummary.js';
 
 const app = express();
 const port = process.argv[2] ?? process.env.DMONPORT ?? 5880;
@@ -77,6 +78,7 @@ app.use('/execscript', execScript);
 
 app.listen(port, '0.0.0.0', () => {
    console.log(`Server is up at port ${port}`);
+   void prepareSourceSummary(); // 소스 통계는 세는 데 오래 걸릴 수 있어 미리 세어 둠
 });
 
 app.use(notFound);
