@@ -212,6 +212,13 @@ export function toSourceDetails(info) {
     }
     return {
         sourceNames: [...new Set(sourceFiles.map((file) => file.name))],
+        sourceSources: sourceFiles
+            .filter((file) => file.logId)
+            .map((file) => ({
+                logId: file.logId,
+                name: file.name,
+                ext: file.name.includes('.') ? file.name.split('.').pop() : file.type.toLowerCase(),
+            })),
         inFiles: [...new Set(inFiles.map((file) => file.name))],
         outFiles: [...new Set(outFiles.map((file) => file.name))],
         filePaths,
@@ -221,7 +228,7 @@ export function toSourceDetails(info) {
 async function findSourceDetails(jobIds) {
     const sourceDetails = new Map(jobIds.map((jobId) => [
         toJobKey(jobId),
-        { sourceNames: [], inFiles: [], outFiles: [], filePaths: {} },
+        { sourceNames: [], sourceSources: [], inFiles: [], outFiles: [], filePaths: {} },
     ]));
     for (const names of splitJobIds(jobIds)) {
         const rows = await findRelatedRows(names);

@@ -20,6 +20,16 @@ test('앞 Job 과 다음 Job 의 같은 파일을 양쪽 방향으로 찾는다'
     assert.deepEqual(pair.reverseSharedFiles, ['x.dat']);
 });
 
+test('소스명을 누르면 열 소스 정보를 함께 돌려준다', () => {
+    const source = { logId: '101', name: 'main.ts', ext: 'ts' };
+    const pair = toPair(step(1, 'a.sh'), step(2, 'b.sh'), new Map([
+        ['a.sh', { ...detail([], []), sourceSources: [source] }],
+        ['b.sh', detail([], [])],
+    ]));
+    assert.deepEqual(pair.left.sourceSources, [source]);
+    assert.deepEqual(pair.right.sourceSources, []);
+});
+
 test('연결상태로 거른다', () => {
     const connected = toPair(step(1, 'a.sh'), step(2, 'b.sh'), files);
     const last = toPair(step(1, 'a.sh'), null, files);

@@ -15,8 +15,13 @@ function findSameFiles(outFiles, inFiles) {
 
 // Job 에 소스명과 IN/OUT 파일을 붙임. 화면에 필요 없는 체인 정보는 뺌
 function addFiles({ chainId, stepSeq, ...job }, files) {
-    const { sourceNames, inFiles, outFiles, filePaths } = files.get(toJobKey(job.jobId));
-    return { ...job, sourceName: sourceNames.join(', '), inFiles: [...inFiles].sort(), outFiles: [...outFiles].sort(), filePaths };
+    const { sourceNames, sourceSources, inFiles, outFiles, filePaths } = files.get(toJobKey(job.jobId));
+    return {
+        ...job,
+        sourceName: sourceNames.join(', '),
+        sourceSources: sourceSources ?? [],   // 소스명을 누르면 열 소스 (logId, name, ext)
+        inFiles: [...inFiles].sort(), outFiles: [...outFiles].sort(), filePaths,
+    };
 }
 
 /**

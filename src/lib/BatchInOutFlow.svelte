@@ -3,9 +3,15 @@
   import * as XLSX from "xlsx-js-style";
   import { CommonCodeCascade } from "./components/common";
   import BatchChainPager from "./components/BatchChainPager.svelte";
+  import SourceFileContentModal from "./components/SourceFileContentModal.svelte";
   import { DEFAULT_PAGE_SIZE, PAGE_SIZES, USE_OPTIONS } from "./components/batchChain";
   import "./components/batchChain.css";
 
+  type SourceSource = {
+    logId: number | string;
+    name: string;
+    ext: string;
+  };
   type FlowSide = {
     deptSeCd: string;
     deptSeNm: string | null;
@@ -14,6 +20,7 @@
     jobId: string;
     jobName: string | null;
     sourceName: string | null;
+    sourceSources: SourceSource[];
     inFiles: string[];
     outFiles: string[];
     filePaths?: Record<string, string>;
@@ -75,6 +82,10 @@
   let exportNotice = "";
   let lastRequestNo = 0;
   let listElement: HTMLDivElement;
+  let showSourceContent = false;
+  let selectedSourceLogId: number | string | null = null;
+  let selectedSourceName = "";
+  let selectedSourceExt = "";
 
   // 받은 줄 중 지금 페이지에 보여줄 줄
   $: pageRows = found?.rows.slice((page - 1) * size, page * size) ?? [];
@@ -225,6 +236,13 @@
   };
   const rowKey = (pair: FlowPair) => `${pair.chainId}:${pair.leftStepSeq}:${pair.rightStepSeq ?? "end"}`;
   const businessLabel = (side: FlowSide) => side.bizSeCd.trim() || "–";
+
+  function showSourceFile(source: SourceSource) {
+    selectedSourceLogId = source.logId;
+    selectedSourceName = source.name;
+    selectedSourceExt = source.ext;
+    showSourceContent = true;
+  }
   search();
 </script>
 
@@ -353,13 +371,13 @@
               <td>{pair.left.deptSeNm || pair.left.deptSeCd || "–"}</td>
               <td>{businessLabel(pair.left)}</td>
               <td class="io-job">{pair.left.jobId}</td>
-              <td>{pair.left.sourceName || "–"}</td>
+              <td>{@render sourceNameList(pair.left)}</td>
               <td>{@render fileList(pair.left, pair.left.inFiles, pair.reverseSharedFiles, pair.leftStepSeq)}</td>
               <td>{@render fileList(pair.left, pair.left.outFiles, pair.sharedFiles, pair.leftStepSeq - 1)}</td>
               {#if pair.right}
                 <td class="io-right-cell io-right-start">{businessLabel(pair.right)}</td>
                 <td class="io-right-cell io-job">{pair.right.jobId}</td>
-                <td class="io-right-cell">{pair.right.sourceName || "–"}</td>
+                <td class="io-right-cell">{@render sourceNameList(pair.right)}</td>
                 <td class="io-right-cell">{@render fileList(pair.right, pair.right.inFiles, pair.sharedFiles, pair.leftStepSeq - 1)}</td>
                 <td class="io-right-cell">{@render fileList(pair.right, pair.right.outFiles, pair.reverseSharedFiles, pair.leftStepSeq)}</td>
               {:else}
@@ -391,6 +409,13 @@
   />
 </section>
 
+<SourceFileContentModal
+  bind:open={showSourceContent}
+  logId={selectedSourceLogId}
+  fileName={selectedSourceName}
+  fileExt={selectedSourceExt}
+/>
+
 {#snippet fileList(side: FlowSide, files: string[], sharedFiles: string[] = [], colorOffset = 0)}
   {#if files.length}
     <ul class="io-files">
@@ -400,6 +425,18 @@
     </ul>
   {:else}
     <span class="io-none">–</span>
+  {/if}
+{/snippet}
+
+{#snippet sourceNameList(side: FlowSide)}
+  {#if side.sourceSources?.length}
+    <div class="io-source-list">
+      {#each side.sourceSources as source (source.logId)}
+        <button type="button" on:click={() => showSourceFile(source)}>{source.name}</button>
+      {/each}
+    </div>
+  {:else}
+    {side.sourceName || "–"}
   {/if}
 {/snippet}
 
@@ -569,6 +606,20 @@
   .io-job {
     font-weight: 600;
     overflow-wrap: anywhere;
+  }
+
+  .io-source-list {
+    display: grid;
+    gap: 3px;
+  }
+
+  .io-source-list button {
+    padding: 0;
+    color: #1d4ed8;
+    text-align: left;
+    text-decoration: underline;
+    text-decoration-style: dotted;
+    text-underline-offset: 2px;
   }
 
   .io-files {
