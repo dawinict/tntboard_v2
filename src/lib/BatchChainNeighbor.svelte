@@ -143,7 +143,7 @@
       <CommonCodeSelect parentCd="bizDiv" filterField={deptCd ? "option_value1" : null} filterValue={deptCd} bind:value={conditions.appCd} placeholder="업무코드 전체" className="q-select" />
       <input class="q-search" type="search" placeholder="작업명 검색" aria-label="작업명 검색" maxlength="50" bind:value={conditions.keyword} />
       <input class="q-search" type="search" placeholder="작업내용 검색" aria-label="작업내용 검색" maxlength="50" bind:value={conditions.jobDesc} />
-      <button type="submit" class="q-submit" disabled={loading}>{loading ? "조회 중..." : "조회"}</button>
+      <button type="submit" class="q-submit" disabled={loading}>조회</button>
       <div class="q-actions"><BatchJobFlowUpload disabled={loading} onUpload={(upload) => run(() => uploadAndSearch(upload))} /></div>
     </form>
 

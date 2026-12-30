@@ -220,7 +220,7 @@
       />
     </div>
     <button class="q-submit" on:click={search} disabled={loading}>
-      {loading ? "조회 중..." : "조회"}
+      조회
     </button>
   </div>
 

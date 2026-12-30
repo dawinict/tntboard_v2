@@ -103,7 +103,7 @@
       <option value="">결과 전체</option>
       {#each RESULTS as result}<option value={result.value}>{result.name}</option>{/each}
     </select>
-    <button class="q-submit" disabled={loading}>{loading ? "조회 중..." : "조회"}</button>
+    <button class="q-submit" disabled={loading}>조회</button>
   </form>
 
   {#if codeError}<p class="ex-alert is-error" role="alert">{codeError}</p>{/if}

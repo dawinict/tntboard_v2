@@ -819,7 +819,7 @@
         type="submit"
         class="rounded bg-lime-600 px-5 py-2 font-semibold text-white hover:bg-lime-500 disabled:cursor-wait disabled:opacity-60"
         disabled={loading || (direction !== "file-search" && (loadingServerPairs || !serverPairs.length))}
-      >{loading ? "조회 중..." : "조회"}</button>
+      >조회</button>
     </form>
 
     {#if errorMessage}
