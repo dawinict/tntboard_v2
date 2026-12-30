@@ -32,7 +32,7 @@ const SERVICE_NAMES = {
     performmanagement: '성능 Data 관리', scenariouploadmanagement: '시나리오 관리', dataverification: '데이터검증',
     dependencytrace: '소스분석', comcode: '공통 코드', trnshistory: '이관 이력', parserules: '코드 분석룰',
     batchjobs: '배치작업', batchchain: '배치체인', envcode: '환경변수 코드', execscript: '스크립트 실행',
-    servicelog: '서비스 로그',
+    servicelog: '서비스 로그', fileverify: '파일검증',
 };
 
 export function serviceName(address) {

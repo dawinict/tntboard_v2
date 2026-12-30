@@ -1,6 +1,6 @@
 {
     "dash": {
-        "testTitle": "현 단계 테스트 :",
+        "testTitle": "통합테스트 :",
         "date": "수행 일자:",
         "dataTitle": "현 단계 데이터 이행 :"
     },
@@ -168,17 +168,16 @@
         "label8": "Table",
         "label9": "불일치 건수",
         "dataLabels1": [
-            "Table",
-            "Index",
-            "Object",
-            "Invalid Object"
+            "ADW",
+            "경영정보",
+            "여신정보"
         ],
         "dataLabels2": [
             "Table",
             "불일치 건수"
         ],
-        "title1": "주제별 진행 현황",
-        "title2": "DB 리소스 이행 결과"
+        "title1": "부서별 진행 현황",
+        "title2": "IN 파일 이관 결과"
     },
     "stacked": {
         "label1": "대상",
@@ -188,7 +187,8 @@
         "label5": "수행",
         "label6": "미수행",
         "label7": "실패",
-        "title1": "주제별 진행 현황"
+        "title1": "부서별 진행 현황",
+        "title2": "부서별 진행 현황"
     },
     "com": {
         "nowDate": "현재일자:",

@@ -14,6 +14,7 @@ import TransferHistory from "./lib/TransferHistory.svelte";
 import DependencyTrace from "./lib/DependencyTrace.svelte";
 import SourceMenuSummary from "./lib/SourceMenuSummary.svelte";
 import DataVerification from "./lib/DataVerification.svelte";
+import FileVerification from "./lib/FileVerification.svelte";
 import BatchJobManagement from "./lib/BatchJobManagement.svelte";
 import BatchChainList from "./lib/BatchChainList.svelte";
 import BatchChainFlow from "./lib/BatchChainFlow.svelte";
@@ -68,7 +69,7 @@ export const menus: Menu[] = [
     label: "배치결과검증",
     pages: [
       { label: "디비검증", component: DataVerification },
-      { label: "파일검증", component: PreparingPage },
+      { label: "파일검증", component: FileVerification },
     ],
   },
   { label: "이행", pages: [{ label: "이행", component: TransformBoard }] },

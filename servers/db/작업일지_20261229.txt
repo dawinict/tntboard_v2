@@ -1,5 +1,5 @@
 ﻿=============================================================
- tntboard 작업일지  (2026-12-29)
+ tntboard 작업일지  (2026-12-29, 12-30 테이블 수정 [9]~[12] 추가)
 =============================================================
  차례
    1. 오늘 작업한 내용
@@ -54,20 +54,27 @@
  [ ] 2) 지금 쓰는 소스 폴더와 dist 폴더(화면 빌드 결과)를 복사해 둔다.
  [ ] 3) 4번의 [1]~[7] 이 이미 적용됐는지 확인용 SELECT / SHOW 문으로 확인한다.
  [ ] 4) 서버를 중지하고, 적용되지 않은 것만 번호 순서대로 실행한다.
- [ ] 5) [8] 인덱스 2개를 추가한다.
+ [ ] 5) [8] 인덱스 2개를 추가하고, [9]~[12] 를 실행한다. (12-30 추가)
  [ ] 6) GitHub main 의 최신 소스를 넣는다.
         ※ servers/db/dbinfo.js 는 DB 접속 정보 파일입니다. 고객사 것을 그대로 두세요.
  [ ] 7) 화면을 빌드한다.      npm run build
  [ ] 8) 서버를 시작한다.      node servers/server.js   (기본 포트 5880)
  [ ] 9) 브라우저에서 Ctrl + F5 로 새로고침한 뒤 아래 화면을 열어 본다.
         배치체인, 배치체인 파일흐름, 배치IN/OUT파일흐름, 배치 선후행,
-        소스 통계, 스크립트 실행 관리
+        소스 통계, 스크립트 실행 관리, 홈, 이관결과, 이관이력, 파일검증
 
 
 =============================================================
  3. 테이블 수정 / 인덱스 추가 (한눈에 보기)
 =============================================================
- (가) 오늘 추가된 것 - 인덱스 2개뿐입니다. 데이터와 컬럼은 바뀌지 않습니다.
+ (다) 12-30 에 추가된 것 - 사무실 DB 에는 적용했습니다. 새 소스를 쓰는 DB 에는 [9], [11], [12] 가 꼭 필요합니다.
+   번호   테이블           내용                                      없으면 안 되는 화면
+   [9]    dept_file_cnt    새 테이블 (부서별 IN/OUT 파일 건수)       홈의 파일 차트 2개
+   [10]   tapid            컬럼 추가 DEPT_NM (담당 부서명)           없음 (아직 읽는 소스 없음)
+   [11]   trns_hist_dtl    컬럼 추가 io_se (IN/OUT 구분)             이관결과, 이관이력
+   [12]   trns_file_tobe   새 테이블 (이관 파일의 TO-BE 크기와 건수) 파일검증
+
+ (가) 12-29 에 추가된 것 - 인덱스 2개뿐입니다. 데이터와 컬럼은 바뀌지 않습니다.
    번호  테이블                  내용
    [8]   batch_chain_step        인덱스 추가 (use_yn, chain_id, upd_dt)
    [8]   rsync_terastream_logs   인덱스 추가 (biz_se_cd, file_name)
@@ -239,6 +246,42 @@ SHOW COLUMNS FROM `batch_job_flow` LIKE 'job_nm';
 SET SESSION lock_wait_timeout = 15;
 ALTER TABLE `batch_chain_step` ADD INDEX IF NOT EXISTS `ix_batch_chain_step_use` (`use_yn`, `chain_id`, `upd_dt`), ALGORITHM=INPLACE, LOCK=NONE;
 ALTER TABLE `rsync_terastream_logs` ADD INDEX IF NOT EXISTS `idx_biz_file_name` (`biz_se_cd`, `file_name`), ALGORITHM=INPLACE, LOCK=NONE;
+
+-- -------------------------------------------------------------
+-- [9]~[12] 홈 차트 / 이관결과 / 이관이력 / 파일검증 화면용 (2026-12-30 추가)
+--   테이블 구조만 있습니다. 데이터는 들어 있지 않으니 따로 넣어야 화면에 숫자가 나옵니다.
+--   이미 있으면 건너뛰므로 다시 실행해도 됩니다. 기존 데이터는 바뀌지 않습니다.
+--   새 소스를 반영(서버 재시작)하기 전에 먼저 실행하세요.
+-- -------------------------------------------------------------
+-- [9] 부서별 IN/OUT 파일 건수. 차수(DID)마다 부서 한 줄. 홈은 가장 최근 차수를 보여 줍니다.
+CREATE TABLE IF NOT EXISTS `dept_file_cnt` (
+  `DID` int(10) unsigned NOT NULL COMMENT '데이터이관 차수 id (tdatacode.did)',
+  `DEPT_NM` varchar(50) NOT NULL COMMENT '부서명 (차트 X축 이름)',
+  `IN_TARGET_CNT` int(11) NOT NULL DEFAULT 0 COMMENT 'IN 파일 대상 건수',
+  `IN_DONE_CNT` int(11) NOT NULL DEFAULT 0 COMMENT 'IN 파일 이행 건수',
+  `OUT_TARGET_CNT` int(11) NOT NULL DEFAULT 0 COMMENT 'OUT 파일 대상 건수',
+  `OUT_MISMATCH_CNT` int(11) NOT NULL DEFAULT 0 COMMENT 'OUT 파일 불일치 건수 (일치 = 대상 - 불일치)',
+  `SAMPLE_YN` char(1) NOT NULL DEFAULT 'N' COMMENT '예시 숫자면 Y. 한 줄이라도 Y 면 차트 제목에 (예시) 표시',
+  PRIMARY KEY (`DID`,`DEPT_NM`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='부서별 IN/OUT 파일 건수';
+
+-- [10] 주제 표에 담당 부서 컬럼. 지금 소스는 아직 이 컬럼을 읽지 않습니다. (사무실 DB 와 구조를 맞추는 용도)
+ALTER TABLE `tapid` ADD COLUMN IF NOT EXISTS `DEPT_NM` varchar(50) DEFAULT NULL COMMENT '담당 부서명';
+
+-- [11] 이관한 파일의 IN/OUT 구분 컬럼. 비어 있고 폴더 이름으로도 모르면 화면에서 "구분 없음" 으로 다룹니다.
+ALTER TABLE `trns_hist_dtl` ADD COLUMN IF NOT EXISTS `io_se` char(3) DEFAULT NULL COMMENT 'IN/OUT 구분 (IN, OUT, 비어 있으면 구분 없음)';
+
+-- [12] 이관 파일의 TO-BE 크기와 건수. 값이 없는 파일은 파일검증에서 "TO-BE 값 없음" 으로 나옵니다.
+CREATE TABLE IF NOT EXISTS `trns_file_tobe` (
+  `trns_dt` char(8) NOT NULL COMMENT '이관일자 (YYYYMMDD)',
+  `trns_se` varchar(20) NOT NULL COMMENT '이관구분코드',
+  `trns_deg` int(11) NOT NULL COMMENT '이관회차',
+  `seq` int(11) NOT NULL COMMENT '이관파일순번',
+  `tobe_file_sz` bigint(20) DEFAULT NULL COMMENT 'To-Be 파일크기 Byte',
+  `tobe_rcd_cnt` bigint(20) DEFAULT NULL COMMENT 'To-Be 레코드수',
+  `sample_yn` char(1) NOT NULL DEFAULT 'N' COMMENT '예시 값 여부 (Y: 지어낸 값)',
+  PRIMARY KEY (`trns_dt`,`trns_se`,`trns_deg`,`seq`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='이관 파일의 TO-BE 크기와 건수';
 
 -- -------------------------------------------------------------
 -- 되돌리기 (필요할 때만 앞의 '-- ' 를 지우고 실행. 소스도 이전 버전으로 같이 되돌려야 함)

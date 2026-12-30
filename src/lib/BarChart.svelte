@@ -12,6 +12,38 @@
   let ctx, chartx, chartCanvas;
   let setConfig = false;
 
+  // ---------- 설정: 부서별 파일 차트 2개 (D: IN 파일, M: OUT 파일) ----------
+  // count 는 서버가 보내는 값의 이름, stack 이 같은 것끼리 한 막대로 쌓임
+  const SAMPLE_MARK = " (예시)";
+  const FILE_CHARTS = {
+    D: {
+      title: $t.bar.title2,
+      bars: [
+        { label: $t.bar.label1, color: "#3182f6", stack: "target", count: "inTargetCount" },
+        { label: $t.bar.label2, color: "#f0626f", stack: "result", count: "inDoneCount" },
+      ],
+    },
+    M: {
+      title: "OUT FILE 검증 결과",
+      bars: [
+        { label: $t.bar.label1, color: "#3182f6", stack: "target", count: "outTargetCount" },
+        { label: "일치", color: "#2ea97d", stack: "result", count: "outMatchCount" },
+        { label: "불일치", color: "#f0626f", stack: "result", count: "outMismatchCount" },
+      ],
+    },
+  };
+
+  // 부서별 파일 차트: 왼쪽 막대는 대상, 오른쪽 막대는 결과
+  function drawFileChart(deptRows) {
+    const { title, bars } = FILE_CHARTS[page];
+    const hasSample = deptRows.some((row) => row.sampleYn === "Y");
+    config.options.plugins.title.text = hasSample ? title + SAMPLE_MARK : title;
+    config.data.labels = deptRows.map((row) => row.deptName);
+    bars.forEach((bar, index) => {
+      config.data.datasets[index].data = deptRows.map((row) => row[bar.count]);
+    });
+  }
+
   // 막대 위 숫자 크기. 좁은 차트(휴대폰)는 막대가 가늘어 옆 숫자와 겹치므로 작게 고정
   function barLabelSize(chart) {
     if (chart.width < 400) return 12;
@@ -102,8 +134,7 @@
   async function getData(fetchOptions = undefined) {
     let service = "";
     if (page === "S") service = "/dashboard/perftest_list";
-    else if (page === "D") service = "/dashboard/datatr_list";
-    else if (page === "M") service = "/dashboard/datatr_checkres";
+    else service = "/dashboard/dept_file_cnt";
 
     const res = await fetch($rooturl + service, fetchOptions);
     if (res.ok) return await res.json();
@@ -153,21 +184,16 @@
       config.data.datasets[3].stack = "group2";
       config.data.datasets[2].color = "black";
       config.options.plugins.title.text = $t.bar.title1;
-    } else if (page === "D") {
-      //대시보드 데이터 이행 결과
-      let labels = $t.bar.dataLabels1;
-      config.data.labels = labels;
-      config.options.plugins.title.text = $t.bar.title2;
-
-      // config.options.plugins.title.display = false;
-    } else if (page === "M") {
-      //대시보드 데이터 Value 검증
-      config.data.labels = $t.bar.dataLabels2;
-      config.data.datasets[0].label = $t.bar.label8;
-      config.data.datasets[1].label = $t.bar.label9;
-      config.options.plugins.title.text = "데이터 Value 검증 결과";
-      config.data.datasets[0].barThickness = 50; // 바의 고정 넓이 (픽셀)
-      config.data.datasets[1].barThickness = 50; // 바의 고정 넓이 (픽셀)
+    } else {
+      // 부서별 파일 차트
+      config.data.datasets = FILE_CHARTS[page].bars.map((bar) => ({
+        label: bar.label,
+        backgroundColor: bar.color,
+        borderRadius: 6,
+        stack: bar.stack,
+      }));
+      config.options.scales.x.stacked = true;
+      config.options.scales.y.stacked = true;
     }
     setConfig = true;
   }
@@ -196,34 +222,8 @@
       config.data.datasets[2].data = delays;
       config.data.datasets[3].data = nocnts;
 
-    } else if (page === "D") {
-      //대시보드 데이터 이행 결과
-      let asiss = [
-        rdata[0].tblasis,
-        rdata[0].idxasis,
-        rdata[0].objasis,
-        rdata[0].invalidasis,
-      ];
-      let tobes = [
-        rdata[0].tbltobe,
-        rdata[0].idxTobe,
-        rdata[0].objTobe,
-        rdata[0].invalidtobe,
-      ];
-      let totCnt =
-        rdata[0].tblasis +
-        rdata[0].idxasis +
-        rdata[0].objasis +
-        rdata[0].invalidasis;
-      config.data.datasets[0].data = asiss;
-      config.data.datasets[1].data = tobes;
-
-      // config.options.plugins.title.display = false;
-    } else if (page === "M") {
-      //대시보드 데이터 Value 검증
-      config.data.datasets[0].data = [rdata[0].tbltobe, 0];
-      config.data.datasets[1].data = [0, rdata[0].tblasistobesum];
-      // config.options.plugins.title.text = "데이터 Value 검증";
+    } else {
+      drawFileChart(rdata);
     }
     chartx.update();
   }
