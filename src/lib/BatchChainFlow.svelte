@@ -1,9 +1,10 @@
 <script lang="ts">
   // =============================================================
-  // BatchChainFlow.svelte — 배치 체인 파일흐름 (배치작업 > 배치체인 파일흐름)
+  // BatchChainFlow.svelte — 배치체인 In/Out 파일흐름 (배치작업 > 배치체인 In/Out 파일흐름)
   //   이 파일에는 파일흐름 화면에만 있는 것(입력·출력 파일, 파일 연결 표시, 복사 텍스트)만 둡니다.
   //   조회조건·목록·페이지 이동은 components/BatchChainLayout.svelte (배치체인 화면과 공통)
-  //   서버: GET /batchchain/flow (servers/model/tbatchChainFlow.js) — working/24 B 쿼리와 같은 결과
+  //   서버: GET /batchchain/flow (servers/model/tbatchChainFlow.js)
+  //   입력·출력 파일은 스크립트(.sh)와 그 스크립트가 부르는 TS·C 소스 안의 파일을 모두 보여줌
   //   스텝에는 파일 이름만 보이고, 전체 경로는 마우스를 올리거나 '자세히'에서 확인
   // =============================================================
   import BatchChainLayout from "./components/BatchChainLayout.svelte";
@@ -48,10 +49,10 @@
     return linkNumber ? linkColorStyle(linkNumber) : undefined;
   }
 
-  // 검색어로 찾을 이름: 스크립트명과 입력·출력 파일명 (서버의 searchFiles 와 같은 기준)
+  // 검색어로 찾을 이름: 스크립트명과 입력·출력 파일명. 서버의 searchFiles 는 TS·C 소스 안의 파일명으로는 체인을 찾지 않음
   const searchNames = (step: FlowStep) => [step.jobId, ...[...step.inFiles, ...step.outFiles].map(baseName)];
 
-  // B 쿼리와 같은 텍스트 (엑셀·메모장에 붙여 넣기용)
+  // 화면의 스크립트·파일을 그대로 담은 텍스트 (엑셀·메모장에 붙여 넣기용)
   const toCopyText = (row: FlowRow) => `${row.chainId}\t${row.stepCnt}\t"${row.flowText.replace(/"/g, '""')}"`;
 
   // 예: $$[DR_UN_SYB]/MAN/a.dat → /fsshare21/batch/unload/MAN/a.dat
@@ -74,7 +75,7 @@
 </script>
 
 <BatchChainLayout
-  title="배치체인 파일흐름"
+  title="배치체인 In/Out 파일흐름"
   guide="같은 색 선은 서로 이어지는 파일(앞 스텝 출력 → 다음 스텝 입력), 회색은 소스 미수집"
   endpoint="/batchchain/flow"
   failMessage="배치 체인 파일흐름 조회에 실패했습니다."

@@ -6,3 +6,5 @@ dist/**
 servers/scripts/code-analysis/config/config.conf
 servers/scripts/code-analysis/logs/
 working/
+# 서비스 로그 (사용자 아이디와 접속 주소가 들어 있음)
+/logs/

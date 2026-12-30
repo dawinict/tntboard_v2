@@ -5,6 +5,7 @@
 //   GET /batchchain/scripts    작업 목록 (부서·업무코드·작업명·작업내용 조건, 배치 선후행 화면, tbatchChainNeighbor.js 참고)
 //   GET /batchchain/neighbors  작업 1개의 선행·후행 작업 (배치 선후행, tbatchChainNeighbor.js 참고)
 //   POST /batchchain/jobflow/upload  CSV 형식의 .dat 파일을 batch_job_flow 에 넣기 (배치 선후행, tbatchJobFlowUpload.js 참고)
+//   GET /batchchain/inout    체인에서 이어진 Job 두 개씩의 파일흐름 (배치IN/OUT파일흐름, tbatchInOut.js 참고)
 //   GET /batchchain/related  스크립트 1개의 연관정보 (rsync_terastream_logs/deps 조회, tbatchChainRelated.js 참고)
 // =============================================================
 import express, { Router } from 'express';
@@ -12,6 +13,7 @@ import batchChain from '../model/tbatchChain.js';
 import batchChainRelated from '../model/tbatchChainRelated.js';
 import batchChainFlow from '../model/tbatchChainFlow.js';
 import batchChainNeighbor from '../model/tbatchChainNeighbor.js';
+import batchInOut from '../model/tbatchInOut.js';
 import batchJobFlowUpload from '../model/tbatchJobFlowUpload.js';
 
 const router = Router();
@@ -56,20 +58,29 @@ function readConditions(query) {
     return { keyword, chainId, jobId, bizCd, useYn };
 }
 
+// ---------- 배치IN/OUT파일흐름의 조건 ----------
 function readInOutFilters(query) {
-    const connectionStatus = optionalText(query.connectionStatus, '연결상태', 20) || 'all';
-    if (!['all', 'connected', 'unconnected'].includes(connectionStatus)) {
-        throw badRequest('연결상태 값이 올바르지 않습니다.');
-    }
+    const connection = optionalText(query.connectionStatus, '연결상태') || 'all';
+    if (!['all', 'connected', 'unconnected'].includes(connection)) throw badRequest('연결상태 값이 올바르지 않습니다.');
     return {
-        department: optionalText(query.department, '부서', 255),
-        bizCode: optionalText(query.bizCode, '업무코드', 255),
+        useYn: readConditions(query).useYn,
+        connection,
+        deptCd: optionalText(query.department, '부서', 255),
+        bizCd: optionalText(query.bizCode, '업무코드', 255),
         jobName: optionalText(query.jobName, 'Job명', 255),
-        inFileName: optionalText(query.inFileName, 'IN파일명', 255),
-        outFileName: optionalText(query.outFileName, 'OUT파일명', 255),
         sourceName: optionalText(query.sourceName, '소스명', 255),
-        connectionStatus,
+        inFile: optionalText(query.inFileName, 'IN파일명', 255),
+        outFile: optionalText(query.outFileName, 'OUT파일명', 255),
     };
+}
+
+// 어디까지 읽었는지. 처음 조회면 null
+function readAfter(query) {
+    const chainId = optionalText(query.afterChain, '이어 읽을 위치');
+    if (!chainId) return null;
+    const stepSeq = Number(query.afterStep);
+    if (!Number.isInteger(stepSeq)) throw badRequest('이어 읽을 위치가 올바르지 않습니다.');
+    return { chainId, stepSeq };
 }
 
 // 정렬을 보내지 않으면 화면별 기본 정렬(defaults)을 사용
@@ -139,23 +150,10 @@ router.post('/jobflow/upload', express.raw({ type: 'application/octet-stream', l
 
 router.get('/inout', async (req, res) => {
     try {
-        const { useYn } = readConditions(req.query);
-        res.json(await batchChainFlow.findInOutPage({
-            ...readInOutFilters(req.query),
-            useYn,
-            ...readPaging(req.query),
-        }));
+        const { size } = readPaging(req.query);
+        res.json(await batchInOut.readMore(readInOutFilters(req.query), readAfter(req.query), size));
     } catch (error) {
         handleError(res, error, '배치 IN/OUT 파일흐름 조회에 실패했습니다.', '배치 IN/OUT 파일흐름 조회 오류:');
-    }
-});
-
-router.get('/inout/export', async (req, res) => {
-    try {
-        const { useYn } = readConditions(req.query);
-        res.json(await batchChainFlow.findInOutExport({ ...readInOutFilters(req.query), useYn }));
-    } catch (error) {
-        handleError(res, error, '배치 IN/OUT 파일흐름 엑셀용 조회에 실패했습니다.', '배치 IN/OUT 파일흐름 엑셀용 조회 오류:');
     }
 });
 

@@ -11,6 +11,7 @@
   import ZoomControl from "./lib/components/ZoomControl.svelte";
   import LoadingWindow from "./lib/components/LoadingWindow.svelte";
   import { forgetOldScreenRequests } from "./loading";
+  import { setScreenName } from "./requestInfo";
   import { onMount } from "svelte";
 
   let currentPage: MenuPage = homePage;
@@ -18,6 +19,9 @@
 
   // 관리자 메뉴는 관리자에게만 보여줍니다.
   $: visibleMenus = menus.filter((menu) => !menu.adminOnly || $isLogged === 1);
+
+  // 서비스 로그에 어느 화면에서 보낸 요청인지 남깁니다.
+  $: setScreenName($isLogged === null ? "로그인" : currentPage.label);
 
   function selectPage(page: MenuPage) {
     if (page !== currentPage) forgetOldScreenRequests();
@@ -49,7 +53,7 @@
   <div class="app-shell">
     <nav class="app-nav">
       <div class="app-nav-inner">
-        <div class="app-logo">T&T Board</div>
+        <button type="button" class="app-logo" title="홈으로 가기" on:click={() => selectPage(homePage)}>T&T Board</button>
         <TopMenu menus={visibleMenus} {currentPage} onSelect={selectPage} />
         <span class="app-date">{$t.com.nowDate} {today}</span>
         <ZoomControl />

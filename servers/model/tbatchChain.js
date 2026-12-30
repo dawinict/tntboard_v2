@@ -72,14 +72,6 @@ const tbatchChain = {
         return { ...counts, page, size, rows };
     },
     /** 체인ID 목록 → 체인마다 전체 스텝 (배치IN/OUT파일흐름에서 사용) */
-    findRowsForInOut: async (chainIds) => {
-        const steps = await findSteps(chainIds);
-        const bizByJob = await findBizByJob(steps.map((step) => step.job_id));
-        return chainIds.map((chainId) => ({
-            chainId,
-            steps: steps.filter((step) => step.chain_id === chainId).map((step) => toStep(step, bizByJob)),
-        }));
-    },
 };
 
 export default tbatchChain;

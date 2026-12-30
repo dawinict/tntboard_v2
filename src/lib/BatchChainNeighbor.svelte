@@ -1,6 +1,6 @@
 <script lang="ts">
   // =============================================================
-  // BatchChainNeighbor.svelte — 배치 선후행 (배치작업 > 배치 선후행)
+  // BatchChainNeighbor.svelte — 배치선후행 (배치작업 > 배치선후행)
   //   왼쪽: 조건에 맞는 작업 목록 (components/ScriptList.svelte)
   //   오른쪽 위: 고른 작업의 선행·후행 그림 (components/ScriptNeighborMap.svelte)
   //   오른쪽 아래: 고른 작업과 선행·후행 작업의 상세 (components/ScriptDetailTable.svelte)
@@ -134,7 +134,7 @@
 <div class="fit-page mx-auto w-10/12 p-3">
   <section class="fit-card rounded-lg bg-gray-700">
     <header class="border-b-2 border-gray-500 p-3">
-      <h1 class="text-2xl tracking-tight text-yellow-100">배치 선후행</h1>
+      <h1 class="text-2xl tracking-tight text-yellow-100">배치선후행</h1>
     </header>
 
     <form class="q-bar mx-3" on:submit|preventDefault={() => run(search)}>

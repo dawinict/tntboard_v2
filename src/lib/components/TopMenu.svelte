@@ -4,6 +4,7 @@
   //   사용처: App.svelte / 메뉴 목록: src/menus.ts / 디자인: theme.css 의 "상단 메뉴"
   //   휴대폰에서는 숨겨지고 MobileMenu.svelte 가 대신 보입니다.
   // =============================================================
+  import { isGroupStart } from "../../menus";
   import type { Menu, MenuPage } from "../../menus";
 
   export let menus: Menu[];
@@ -21,7 +22,8 @@
         <button type="button" class="app-menu-link" class:is-active={isActive}>{menu.label}</button>
         <div class="app-submenu">
           <ul>
-            {#each menu.pages as page (page.label)}
+            {#each menu.pages as page, index (page.label)}
+              {#if isGroupStart(menu.pages, index)}<li class="menu-group">{page.group}</li>{/if}
               <li><a href="#" class="menu-item" on:click|preventDefault={() => onSelect(page)}>{page.label}</a></li>
             {/each}
           </ul>

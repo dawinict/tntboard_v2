@@ -12,7 +12,7 @@
   let fileInput: HTMLInputElement;
 
   const confirmMessage = (fileName: string) =>
-    `${fileName} 파일을 배치 선후행에 넣을까요?\n\n이미 있는 작업(수행시스템과 작업명이 같은 것)은 파일 값으로 바뀌고, 되돌릴 수 없어요.\n파일에 없는 작업은 그대로 둡니다.`;
+    `${fileName} 파일을 배치선후행에 넣을까요?\n\n이미 있는 작업(수행시스템과 작업명이 같은 것)은 파일 값으로 바뀌고, 되돌릴 수 없어요.\n파일에 없는 작업은 그대로 둡니다.`;
 
   async function upload(file: File): Promise<string> {
     const response = await fetch(`${$rooturl}/batchchain/jobflow/upload`, {

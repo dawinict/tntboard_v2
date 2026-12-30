@@ -27,7 +27,9 @@
     left: FlowSide;
     right: FlowSide | null;
   };
-  type PageResult = { total: number; hasMore: boolean; timedOut: boolean; page: number; size: number; rows: FlowPair[] };
+  type NextPosition = { chainId: string; stepSeq: number } | null;
+  // 지금까지 받은 줄. next 가 null 이면 끝까지 받은 것
+  type Found = { query: URLSearchParams; rows: FlowPair[]; keys: Set<string>; next: NextPosition; isStarted: boolean };
   type SearchConditions = {
     department: string;
     bizCode: string;
@@ -54,41 +56,83 @@
     outFileName: "",
     sourceName: "",
   };
+  // ===== 설정 =====
+  const SCREEN_TIME_MS = 10000; // 화면 조회가 이 시간을 넘으면 멈추고 찾은 것까지만 보여줌 (1000 = 1초)
+  const EXCEL_TIME_MS = 60000; // 엑셀에 담을 줄을 찾는 최대 시간
+  const EXCEL_MAX_ROWS = 50000; // 엑셀에 담는 최대 줄 수
+  const EXCEL_READ_SIZE = 500; // 엑셀용으로 한 번에 요청하는 줄 수
+
   let useYn = "Y";
-  let size = DEFAULT_PAGE_SIZE;
+  let selectedSize = DEFAULT_PAGE_SIZE; // 고른 표시 건수. 조회를 눌러야 적용됨
+  let size = selectedSize;
   let page = 1;
-  let result: PageResult | null = null;
+  let found: Found | null = null;
   let loading = false;
   let exporting = false;
+  let timedOut = false;
   let errorMessage = "";
   let exportErrorMessage = "";
   let exportNotice = "";
   let lastRequestNo = 0;
-  let appliedQuery = new URLSearchParams();
   let listElement: HTMLDivElement;
 
+  // 받은 줄 중 지금 페이지에 보여줄 줄
+  $: pageRows = found?.rows.slice((page - 1) * size, page * size) ?? [];
+  $: total = found?.rows.length ?? 0;
+  $: hasMore = Boolean(found?.next);
+
   function buildQuery(): URLSearchParams {
-    const query = new URLSearchParams({ useYn, page: String(page), size: String(size) });
+    const query = new URLSearchParams({ useYn });
     for (const [key, value] of Object.entries(conditions)) {
-      if (key === "connectionStatus" && value === "all") continue;
       if (value.trim()) query.set(key, value.trim());
     }
     return query;
   }
 
-  async function load() {
+  // 여러 체인에 똑같이 나오는 두 Job 은 한 번만 보여줌
+  const pairKey = (pair: FlowPair) => `${pair.left.jobId}|${pair.right?.jobId ?? ""}`.toLowerCase();
+
+  // 앞에서 받은 곳 다음부터 한 번 더 받아 새 묶음을 돌려줌
+  async function readNext(old: Found, readSize: number): Promise<Found> {
+    const query = new URLSearchParams(old.query);
+    query.set("size", String(readSize));
+    if (old.next) {
+      query.set("afterChain", old.next.chainId);
+      query.set("afterStep", String(old.next.stepSeq));
+    }
+    const response = await fetch(`${$rooturl}/batchchain/inout?${query}`);
+    const body = await response.json().catch(() => null);
+    if (!response.ok || !Array.isArray(body?.rows)) throw new Error(body?.message ?? "파일흐름 조회에 실패했습니다.");
+
+    const keys = new Set(old.keys);
+    const newRows = body.rows.filter((pair: FlowPair) => {
+      const key = pairKey(pair);
+      return !keys.has(key) && keys.add(key);
+    });
+    return { ...old, rows: [...old.rows, ...newRows], keys, next: body.next, isStarted: true };
+  }
+
+  const canReadMore = (old: Found) => !old.isStarted || old.next !== null;
+
+  // 지금 페이지를 채우고 다음 페이지가 있는지 알 때까지 받음. 받는 대로 화면에 보여줌
+  async function fillPage(start: Found) {
     const requestNo = ++lastRequestNo;
+    const stopTime = Date.now() + SCREEN_TIME_MS;
+    let current = start;
     loading = true;
+    timedOut = false;
     errorMessage = "";
     try {
-      const query = buildQuery();
-      const response = await fetch(`${$rooturl}/batchchain/inout?${query}`);
-      const body = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(body?.message ?? "파일흐름 조회에 실패했습니다.");
-      if (requestNo !== lastRequestNo) return;
-      result = body;
-      appliedQuery = new URLSearchParams(query);
-      await backToLastPage(result?.total ?? 0);
+      while (canReadMore(current) && current.rows.length <= page * size) {
+        if (Date.now() > stopTime) {
+          timedOut = true;
+          break;
+        }
+        current = await readNext(current, size);
+        if (requestNo !== lastRequestNo) return;
+        found = current;
+      }
+      page = Math.min(page, Math.max(1, Math.ceil(current.rows.length / size)));
     } catch (error) {
       if (requestNo !== lastRequestNo) return;
       errorMessage = error instanceof Error ? error.message : "파일흐름 조회에 실패했습니다.";
@@ -97,71 +141,72 @@
     }
   }
 
-  async function backToLastPage(total: number) {
-    const lastPage = Math.max(1, Math.ceil(total / size));
-    if (page <= lastPage) return;
-    page = lastPage;
-    await load();
-  }
-
   function search() {
     page = 1;
-    load();
+    size = selectedSize;
+    listElement?.scrollTo({ top: 0 });
+    fillPage({ query: buildQuery(), rows: [], keys: new Set(), next: null, isStarted: false });
   }
 
   function movePage(nextPage: number) {
     page = nextPage;
     listElement?.scrollTo({ top: 0 });
-    load();
+    if (found) fillPage(found);
+  }
+
+  // 오류나 시간 제한으로 멈춘 곳부터 이어서 조회
+  function continueSearch() {
+    if (found) fillPage(found);
+    else search();
+  }
+
+  // 엑셀에 담을 줄을 끝까지 받음. 화면에 이미 받은 줄은 다시 받지 않음
+  async function readForExcel(start: Found): Promise<Found> {
+    const stopTime = Date.now() + EXCEL_TIME_MS;
+    let current = start;
+    while (canReadMore(current) && current.rows.length < EXCEL_MAX_ROWS && Date.now() < stopTime) {
+      current = await readNext(current, EXCEL_READ_SIZE);
+    }
+    return current;
+  }
+
+  function saveExcel(pairs: FlowPair[]) {
+    const data = [
+      ["앞 Job (OUT)", "", "", "", "", "", "다음 Job (IN)"],
+      ["부서명", "업무코드", "JOB명", "소스명", "IN", "OUT", "업무코드", "JOB명", "소스명", "IN", "OUT"],
+      ...pairs.map((pair) => [pair.left.deptSeNm || pair.left.deptSeCd || "–", ...excelCells(pair.left), ...excelCells(pair.right)]),
+    ];
+    const worksheet = XLSX.utils.aoa_to_sheet(data);
+    worksheet["!merges"] = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: 5 } },
+      { s: { r: 0, c: 6 }, e: { r: 0, c: 10 } },
+    ];
+    worksheet["!cols"] = [18, 14, 28, 30, 30, 30, 14, 28, 30, 30, 30].map((wch) => ({ wch }));
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "배치IN_OUT파일흐름");
+    const now = new Date();
+    const date = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
+    XLSX.writeFile(workbook, `배치IN_OUT파일흐름_${date}.xlsx`);
+  }
+
+  // Job 하나의 업무코드 ~ OUT 칸. 다음 Job 이 없으면 모두 "–"
+  function excelCells(side: FlowSide | null): string[] {
+    if (!side) return ["–", "–", "–", "–", "–"];
+    const fileCell = (files: string[]) => files.map(fileLabel).join("\n") || "–";
+    return [businessLabel(side), side.jobId, side.sourceName || "–", fileCell(side.inFiles), fileCell(side.outFiles)];
   }
 
   async function downloadExcel() {
-    if (exporting || !result?.total) return;
+    if (exporting || !found?.rows.length) return;
     exporting = true;
     exportErrorMessage = "";
     exportNotice = "";
     try {
-      const query = new URLSearchParams(appliedQuery);
-      query.delete("page");
-      query.delete("size");
-      const response = await fetch(`${$rooturl}/batchchain/inout/export?${query}`);
-      const body = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(body?.message ?? "엑셀 다운로드용 조회에 실패했습니다.");
-      if (!Array.isArray(body?.rows)) throw new Error("엑셀 다운로드 응답 형식이 올바르지 않습니다.");
-
-      const pairs = body.rows as FlowPair[];
-      const data = [
-        ["앞 Job (OUT)", "", "", "", "", "", "다음 Job (IN)"],
-        ["부서명", "업무코드", "JOB명", "소스명", "IN", "OUT", "업무코드", "JOB명", "소스명", "IN", "OUT"],
-        ...pairs.map((pair) => [
-          pair.left.deptSeNm || pair.left.deptSeCd || "–",
-          businessLabel(pair.left),
-          pair.left.jobId,
-          pair.left.sourceName || "–",
-          pair.left.inFiles.map(fileLabel).join("\n") || "–",
-          pair.left.outFiles.map(fileLabel).join("\n") || "–",
-          pair.right ? businessLabel(pair.right) : "–",
-          pair.right?.jobId ?? "–",
-          pair.right?.sourceName || "–",
-          pair.right?.inFiles.map(fileLabel).join("\n") || "–",
-          pair.right?.outFiles.map(fileLabel).join("\n") || "–",
-        ]),
-      ];
-      const worksheet = XLSX.utils.aoa_to_sheet(data);
-      worksheet["!merges"] = [
-        { s: { r: 0, c: 0 }, e: { r: 0, c: 5 } },
-        { s: { r: 0, c: 6 }, e: { r: 0, c: 10 } },
-      ];
-      worksheet["!cols"] = [
-        { wch: 18 }, { wch: 14 }, { wch: 28 }, { wch: 30 }, { wch: 30 }, { wch: 30 },
-        { wch: 14 }, { wch: 28 }, { wch: 30 }, { wch: 30 }, { wch: 30 },
-      ];
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, "배치IN_OUT파일흐름");
-      const now = new Date();
-      const date = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
-      XLSX.writeFile(workbook, `배치IN_OUT파일흐름_${date}.xlsx`);
-      if (body.isCut) exportNotice = `데이터가 많아 앞의 ${pairs.length}개만 엑셀에 담았습니다. 검색조건을 더 넣으면 나머지도 받을 수 있습니다.`;
+      const all = await readForExcel(found);
+      const pairs = all.rows.slice(0, EXCEL_MAX_ROWS);
+      saveExcel(pairs);
+      const isCut = canReadMore(all) || all.rows.length > EXCEL_MAX_ROWS;
+      if (isCut) exportNotice = `데이터가 많아 앞의 ${pairs.length}개만 엑셀에 담았습니다. 검색조건을 더 넣으면 나머지도 받을 수 있습니다.`;
     } catch (error) {
       exportErrorMessage = error instanceof Error ? error.message : "엑셀 다운로드에 실패했습니다.";
     } finally {
@@ -180,14 +225,14 @@
   };
   const rowKey = (pair: FlowPair) => `${pair.chainId}:${pair.leftStepSeq}:${pair.rightStepSeq ?? "end"}`;
   const businessLabel = (side: FlowSide) => side.bizSeCd.trim() || "–";
-  load();
+  search();
 </script>
 
 <section class="bc-page">
   <header>
-    <h1 class="bc-title">배치IN/OUT파일흐름</h1>
+    <h1 class="bc-title">배치별 In/Out 파일목록</h1>
     <p class="bc-sum">
-      {#if result}<b>표시 Job 흐름 {result.total}개{result.hasMore ? " 이상" : ""}</b> · {/if}
+      {#if found}<b>표시 Job 흐름 {total}개{hasMore ? " 이상" : ""}</b> · {/if}
       체인 순서에 따라 인접 Job을 파일 연결 여부와 관계없이 표시합니다.
     </p>
   </header>
@@ -239,7 +284,7 @@
       </label>
       <label>
         <span>표시 건수</span>
-        <select bind:value={size}>
+        <select bind:value={selectedSize}>
           {#each PAGE_SIZES as pageSize}
             <option value={pageSize}>{pageSize}개</option>
           {/each}
@@ -249,7 +294,7 @@
       <button
         type="button"
         class="io-export-button"
-        disabled={loading || exporting || !result?.total}
+        disabled={loading || exporting || !total}
         on:click={downloadExcel}
       >{exporting ? "엑셀 생성 중..." : "엑셀 다운로드"}</button>
     </div>
@@ -266,21 +311,22 @@
     <div class="bc-error" role="status"><span>{exportNotice}</span></div>
   {/if}
 
-  {#if result?.timedOut}
+  {#if timedOut}
     <div class="bc-error" role="status">
       <span>데이터가 많아 앞부분만 찾은 결과입니다. 검색조건을 더 넣어 주세요.</span>
+      <button type="button" on:click={continueSearch}>이어서 조회</button>
     </div>
   {/if}
 
   {#if errorMessage}
     <div class="bc-error" role="alert">
       <span>{errorMessage}</span>
-      <button type="button" on:click={load}>다시 조회</button>
+      <button type="button" on:click={continueSearch}>다시 조회</button>
     </div>
   {/if}
 
-  <div class="io-table-wrap" class:is-loading={loading && result} bind:this={listElement}>
-    {#if result?.rows.length}
+  <div class="io-table-wrap" class:is-loading={loading && !pageRows.length} bind:this={listElement}>
+    {#if pageRows.length}
       <table class="io-table">
         <thead>
           <tr class="io-group-head">
@@ -302,7 +348,7 @@
           </tr>
         </thead>
         <tbody>
-          {#each result.rows as pair (rowKey(pair))}
+          {#each pageRows as pair (rowKey(pair))}
             <tr title={`체인 ${pair.chainId}`}>
               <td>{pair.left.deptSeNm || pair.left.deptSeCd || "–"}</td>
               <td>{businessLabel(pair.left)}</td>
@@ -330,17 +376,17 @@
     {:else if loading}
       <p class="bc-empty">조회 중입니다.</p>
     {:else}
-      <p class="bc-empty">{result ? "조건에 맞는 Job 흐름이 없습니다." : ""}</p>
+      <p class="bc-empty">{found ? "조건에 맞는 Job 흐름이 없습니다." : ""}</p>
     {/if}
   </div>
 
   <BatchChainPager
     {page}
     {size}
-    total={result?.total ?? 0}
-    rowCount={result?.rows.length ?? 0}
+    {total}
+    rowCount={pageRows.length}
     numbered={true}
-    hasMore={result?.hasMore ?? false}
+    {hasMore}
     onMove={movePage}
   />
 </section>

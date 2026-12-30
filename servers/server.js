@@ -25,6 +25,8 @@ import batchJob from './cntr/batchJob.js';
 import batchChain from './cntr/batchChain.js';
 import envCode from './cntr/envCode.js';
 import execScript from './cntr/execScript.js';
+import serviceLog from './cntr/serviceLog.js';
+import { requestLog, watchServerDown } from './middle/requestLog.js';
 import { sqlRequestContext } from './db/sqlLogging.js';
 import { prepareSourceSummary } from './model/tsourceSummary.js';
 
@@ -35,12 +37,16 @@ const __dirname = fileURLToPath(new URL(".", import.meta.url));
 const __filename = fileURLToPath(import.meta.url);
 
 app.set('trust proxy', true);
-app.use(express.json());
-app.use(express.urlencoded({ extended: false }));
 app.use(cors());
 
 console.log(__dirname);
 app.use(express.static(path.join(__dirname, "../dist")));
+
+// 화면 파일(위의 static)을 뺀 모든 요청을 서비스 로그로 남깁니다. 잘못된 JSON 도 남도록 express.json 보다 먼저 둡니다.
+app.use(requestLog);
+watchServerDown();
+app.use(express.json());
+app.use(express.urlencoded({ extended: false }));
 
 //app.use(express.static('public'));
 app.use((req, res, next) => {
@@ -75,6 +81,7 @@ app.use('/batchjobs', batchJob);
 app.use('/batchchain', batchChain);
 app.use('/envcode', envCode);
 app.use('/execscript', execScript);
+app.use('/servicelog', serviceLog);
 
 app.listen(port, '0.0.0.0', () => {
    console.log(`Server is up at port ${port}`);

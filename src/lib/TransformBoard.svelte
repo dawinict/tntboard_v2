@@ -166,6 +166,16 @@
     currentTime = now.toLocaleTimeString(); // 현재 시간을 시:분:초 형식으로 표시
   };
 
+  // 화면을 떠나면 자동 새로고침을 멈춤. onMount 가 async 라서 return 으로 돌려준 정리 함수는 불리지 않음
+  let timeInterval;
+  let datainterval;
+  let isClosed = false;
+  onDestroy(() => {
+    isClosed = true;
+    clearInterval(timeInterval);
+    clearInterval(datainterval);
+  });
+
   clearInterval(currentTime);
   onMount(async () => {
     rdata = await getData();
@@ -183,16 +193,12 @@
 
     //selectedValues.midnm=selectedValues.midnm;
     chardata = await getDataList();
+    if (isClosed) return; // 첫 조회가 끝나기 전에 화면을 떠난 경우
     updateTime();
-    const timeInterval = setInterval(updateTime, $intlMs);
-    const datainterval = setInterval(async () => {
+    timeInterval = setInterval(updateTime, $intlMs);
+    datainterval = setInterval(async () => {
       chardata = await getDataList(WITHOUT_LOADING); // 자동 새로고침 때는 로딩창을 띄우지 않음
     }, $intlMs);
-
-    return () => {
-      onDestroy(() => clearInterval(timeInterval));
-      onDestroy(() => clearInterval(datainterval));
-    };
   });
 
   // Handle the click event on the date inputs
