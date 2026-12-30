@@ -420,9 +420,9 @@
       { wch: 80 }
     ];
     const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "파일 내용 검색");
+    XLSX.utils.book_append_sheet(workbook, worksheet, "키워드분석");
     const keywordLabel = contentKeyword.trim().replace(/[<>:"/\\|?*]/g, "_");
-    XLSX.writeFile(workbook, `파일내용검색_${keywordLabel}_${rows.length}개파일.xlsx`);
+    XLSX.writeFile(workbook, `키워드분석_${keywordLabel}_${rows.length}개파일.xlsx`);
   }
 
   function downloadFileSearchExcel() {
@@ -453,9 +453,9 @@
       { wch: 22 }
     ];
     const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "파일 검색");
+    XLSX.utils.book_append_sheet(workbook, worksheet, "쉘_소스 검색");
     const fileNameLabel = fileNameSearch.trim().replace(/[<>:"/\\|?*]/g, "_") || "전체";
-    XLSX.writeFile(workbook, `파일검색_${fileNameLabel}_${rows.length}개파일.xlsx`);
+    XLSX.writeFile(workbook, `쉘_소스검색_${fileNameLabel}_${rows.length}개파일.xlsx`);
   }
 
   function toggleContentRowSelection(logId: number | string, checked: boolean) {
@@ -729,14 +729,14 @@
         aria-selected={direction === "content-search"}
         class="rounded px-4 py-2 {direction === 'content-search' ? 'bg-sky-600 text-white' : 'bg-gray-600 text-gray-200 hover:bg-gray-500'}"
         on:click={() => changeDirection("content-search")}
-      >소스 상세분석</button>
+      >키워드분석</button>
       <button
         type="button"
         role="tab"
         aria-selected={direction === "file-search"}
         class="rounded px-4 py-2 {direction === 'file-search' ? 'bg-sky-600 text-white' : 'bg-gray-600 text-gray-200 hover:bg-gray-500'}"
         on:click={() => changeDirection("file-search")}
-      >파일 검색</button>
+      >쉘/소스 검색</button>
     </div>
 
     <form
@@ -1033,7 +1033,7 @@
       {:else if direction === "content-search"}
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-600 px-3 py-2">
           <p class="text-sm text-yellow-100">
-            소스 상세분석 검색 결과 {contentRows.length}건
+            키워드분석 검색 결과 {contentRows.length}건
             {selectedContentLogIds.length ? ` · ${selectedContentLogIds.length}개 선택` : ""}
           </p>
           <button
@@ -1102,7 +1102,7 @@
       {:else}
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-600 px-3 py-2">
           <p class="text-sm text-yellow-100">
-            파일 검색 결과 {fileSearchRows.length}건
+            쉘/소스 검색 결과 {fileSearchRows.length}건
             {selectedFileSearchLogIds.length ? ` · ${selectedFileSearchLogIds.length}개 선택` : ""}
           </p>
           <button
