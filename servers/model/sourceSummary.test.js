@@ -15,7 +15,9 @@ function makeFakeQueries() {
         if (fake.isBroken) throw new Error('시험용 오류');
         return [{ biz_se_cd: 'TAA', file_ext: 'SH', row_count: shCount }, { biz_se_cd: 'TAA', file_ext: 'sql', row_count: 9 }];
     };
-    fake.findFileCounts = async () => [{ biz_se_cd: 'TAA', row_count: 5 }];
+    fake.findFileCounts = async () => [
+        { biz_se_cd: 'TAA', ref_type: 'in_file', row_count: 5 }, { biz_se_cd: 'TAA', ref_type: 'out_file', row_count: 2 }
+    ];
     return fake;
 }
 
@@ -26,7 +28,7 @@ test('대소문자가 달라도 건수를 맞게 넣고, 그대로면 다시 세
     await findSummary();
     assert.deepEqual(first.rows[0], {
         biz_se_cd: 'TAA', biz_se_nm: 'TAA', dept_se_nm: null,
-        sh_count: 1, ts_count: 0, cp_count: 0, sqc_count: 0, jas_count: 7, file_count: 5
+        sh_count: 1, ts_count: 0, cp_count: 0, sqc_count: 0, jas_count: 7, in_file_count: 5, out_file_count: 2
     });
     assert.equal(first.isOld, false);
     assert.equal(fake.countCalls, 1);

@@ -12,7 +12,8 @@
     cp_count: number | string;
     sqc_count: number | string;
     jas_count: number | string;
-    file_count: number | string;
+    in_file_count: number | string;
+    out_file_count: number | string;
   };
 
   let rows: SummaryRow[] = [];
@@ -27,10 +28,17 @@
       cp_count: sum.cp_count + Number(row.cp_count),
       sqc_count: sum.sqc_count + Number(row.sqc_count),
       jas_count: sum.jas_count + Number(row.jas_count),
-      file_count: sum.file_count + Number(row.file_count),
+      in_file_count: sum.in_file_count + Number(row.in_file_count),
+      out_file_count: sum.out_file_count + Number(row.out_file_count),
     }),
-    { sh_count: 0, ts_count: 0, cp_count: 0, sqc_count: 0, jas_count: 0, file_count: 0 },
+    { sh_count: 0, ts_count: 0, cp_count: 0, sqc_count: 0, jas_count: 0, in_file_count: 0, out_file_count: 0 },
   );
+  /** 서버가 아직 InFile/OutFile 건수를 보내지 않으면 NaN 대신 "-" 로 보여 줌 */
+  function fileCountText(count: number | string) {
+    const value = Number(count);
+    return Number.isNaN(value) ? "-" : value.toLocaleString();
+  }
+
   onMount(() => {
     void loadSummary();
   });
@@ -59,20 +67,21 @@
 
   function downloadExcel() {
     const data = [
-      ["업무코드", "업무명", "부서명", ".sh", ".ts", ".cp", ".sqc", "JAS", "File"],
+      ["부서명", "업무코드", "업무명", ".sh", ".ts", ".cp", ".sqc", "JAS", "InFile", "OutFile"],
       ...rows.map((row) => [
+        row.dept_se_nm ?? "",
         row.biz_se_cd,
         row.biz_se_nm ?? "",
-        row.dept_se_nm ?? "",
         Number(row.sh_count),
         Number(row.ts_count),
         Number(row.cp_count),
         Number(row.sqc_count),
         Number(row.jas_count),
-        Number(row.file_count),
+        Number(row.in_file_count),
+        Number(row.out_file_count),
       ]),
       ["합계", "", "", totals.sh_count, totals.ts_count, totals.cp_count,
-        totals.sqc_count, totals.jas_count, totals.file_count],
+        totals.sqc_count, totals.jas_count, totals.in_file_count, totals.out_file_count],
     ];
     const worksheet = XLSX.utils.aoa_to_sheet(data);
     const workbook = XLSX.utils.book_new();
@@ -106,42 +115,52 @@
         </p>
       {/if}
       <div class="fit-body overflow-x-auto rounded-lg border border-gray-600">
-        <table class="w-full border-collapse text-left text-sm">
+        <table class="w-full min-w-[56rem] table-fixed border-collapse text-left text-sm">
+          <!-- 숫자 칸 7개는 폭을 똑같이 맞춤 -->
+          <colgroup>
+            <col class="w-[14%]" />
+            <col class="w-[30%]" />
+            <col span="7" class="w-[8%]" />
+          </colgroup>
           <thead class="bg-gray-800 text-gray-100">
             <tr>
+              <th class="whitespace-nowrap p-3">부서명</th>
               <th class="whitespace-nowrap p-3">업무코드</th>
               <th class="whitespace-nowrap p-3 text-right">.sh</th>
               <th class="whitespace-nowrap p-3 text-right">.ts</th>
               <th class="whitespace-nowrap p-3 text-right">.cp</th>
               <th class="whitespace-nowrap p-3 text-right">.sqc</th>
               <th class="whitespace-nowrap p-3 text-right">JAS</th>
-              <th class="whitespace-nowrap p-3 text-right">File</th>
+              <th class="whitespace-nowrap p-3 text-right">InFile</th>
+              <th class="whitespace-nowrap p-3 text-right">OutFile</th>
             </tr>
           </thead>
           <tbody>
             {#each rows as row (row.biz_se_cd)}
               <tr class="border-t border-gray-600 hover:bg-gray-600/50">
+                <td class="p-3">{row.dept_se_nm ?? "-"}</td>
                 <th scope="row" class="p-3 font-medium">
                   <span>{row.biz_se_cd}</span>
                   <span class="ml-2 text-gray-200">{row.biz_se_nm ?? "-"}</span>
-                  <span class="mt-1 block text-xs font-normal text-gray-400">{row.dept_se_nm ?? "-"}</span>
                 </th>
                 <td class="p-3 text-right">{Number(row.sh_count).toLocaleString()}</td>
                 <td class="p-3 text-right">{Number(row.ts_count).toLocaleString()}</td>
                 <td class="p-3 text-right">{Number(row.cp_count).toLocaleString()}</td>
                 <td class="p-3 text-right">{Number(row.sqc_count).toLocaleString()}</td>
                 <td class="p-3 text-right">{Number(row.jas_count).toLocaleString()}</td>
-                <td class="p-3 text-right">{Number(row.file_count).toLocaleString()}</td>
+                <td class="p-3 text-right">{fileCountText(row.in_file_count)}</td>
+                <td class="p-3 text-right">{fileCountText(row.out_file_count)}</td>
               </tr>
             {/each}
             <tr class="border-t-2 border-gray-500 bg-gray-800 font-semibold">
-              <th scope="row" class="p-3">합계</th>
+              <th scope="row" colspan="2" class="p-3">합계</th>
               <td class="p-3 text-right">{totals.sh_count.toLocaleString()}</td>
               <td class="p-3 text-right">{totals.ts_count.toLocaleString()}</td>
               <td class="p-3 text-right">{totals.cp_count.toLocaleString()}</td>
               <td class="p-3 text-right">{totals.sqc_count.toLocaleString()}</td>
               <td class="p-3 text-right">{totals.jas_count.toLocaleString()}</td>
-              <td class="p-3 text-right">{totals.file_count.toLocaleString()}</td>
+              <td class="p-3 text-right">{fileCountText(totals.in_file_count)}</td>
+              <td class="p-3 text-right">{fileCountText(totals.out_file_count)}</td>
             </tr>
           </tbody>
         </table>

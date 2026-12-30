@@ -23,6 +23,7 @@ function toCountMap(rows, makeKey) {
 function makeScreenRow(code, batchCounts, savedCounts) {
     const codeKey = toKey(code.biz_se_cd);
     const countOf = (fileExt) => savedCounts.sourceCounts[`${codeKey}/${fileExt}`] ?? 0;
+    const fileCountOf = (refType) => savedCounts.fileCounts[`${codeKey}/${refType}`] ?? 0;
     return {
         ...code,
         sh_count: countOf('SH'),
@@ -30,7 +31,8 @@ function makeScreenRow(code, batchCounts, savedCounts) {
         cp_count: countOf('CP'),
         sqc_count: countOf('SQC'),
         jas_count: batchCounts[codeKey] ?? 0,
-        file_count: savedCounts.fileCounts[codeKey] ?? 0
+        in_file_count: fileCountOf('IN_FILE'),
+        out_file_count: fileCountOf('OUT_FILE')
     };
 }
 
@@ -46,7 +48,7 @@ export function createSourceSummary(queries) {
             changeMark,
             countedAt: new Date().toISOString(),
             sourceCounts: toCountMap(sourceRows, (row) => `${toKey(row.biz_se_cd)}/${toKey(row.file_ext)}`),
-            fileCounts: toCountMap(fileRows, (row) => toKey(row.biz_se_cd))
+            fileCounts: toCountMap(fileRows, (row) => `${toKey(row.biz_se_cd)}/${toKey(row.ref_type)}`)
         };
         return savedCounts;
     }

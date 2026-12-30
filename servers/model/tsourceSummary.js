@@ -41,16 +41,16 @@ export const tsourceSummary = {
         GROUP BY biz_se_cd, file_ext
     `, businessCodes),
 
-    /** 입력·출력 파일 건수. 긴 파일 이름 대신 짧은 MD5 값으로 중복을 빼야 훨씬 빠름 (대소문자는 지금처럼 구분됨) */
+    /** 입력(in_file)·출력(out_file) 파일 건수. 입력이면서 출력인 파일은 양쪽에 다 셈. 긴 파일 이름 대신 짧은 MD5 값으로 중복을 빼야 훨씬 빠름 (대소문자는 지금처럼 구분됨) */
     findFileCounts: (businessCodes) => mondb.query(`
         SET STATEMENT max_statement_time = ${COUNT_LIMIT_SECONDS} FOR
-        SELECT L.biz_se_cd, COUNT(DISTINCT UNHEX(MD5(D.ref_target))) AS row_count
+        SELECT L.biz_se_cd, D.ref_type, COUNT(DISTINCT UNHEX(MD5(D.ref_target))) AS row_count
         FROM rsync_terastream_logs L
         JOIN rsync_terastream_deps D ON D.log_id = L.id
         WHERE L.biz_se_cd IN (${businessCodes.map(() => '?').join(', ')})
           AND D.ref_type IN ('in_file', 'out_file')
           AND D.ref_target <> ''
-        GROUP BY L.biz_se_cd
+        GROUP BY L.biz_se_cd, D.ref_type
     `, businessCodes),
 
     /** 소스 데이터가 바뀌었는지 알아보는 값. 표를 읽지 않아 바로 끝남 */
