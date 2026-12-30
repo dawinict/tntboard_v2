@@ -86,7 +86,7 @@
     <select class="q-select" aria-label="결과" bind:value={conditions.result} on:change={loadLogs}>
       {#each RESULT_FILTERS as filter}<option value={filter.value}>{filter.name}</option>{/each}
     </select>
-    <button class="q-submit" disabled={loading}>{loading ? "조회 중..." : "조회"}</button>
+    <button class="q-submit" disabled={loading}>조회</button>
   </form>
 
   {#if errorMessage}<p class="ex-alert is-error" role="alert">{errorMessage}</p>{/if}

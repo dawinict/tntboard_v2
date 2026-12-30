@@ -366,7 +366,7 @@
         구분 없는 파일도 보기
       </label>
       <button class="q-submit" on:click={searchAll} disabled={loadingHistory}>
-        {loadingHistory ? "조회 중..." : "조회"}
+        조회
       </button>
       <div class="q-actions">
       <button class="q-btn" on:click={downloadExcel} disabled={!selectedHistoryKeys.length || loadingHistory}>

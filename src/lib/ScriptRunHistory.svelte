@@ -101,7 +101,7 @@
       <option value="">상태 전체</option>
       {#each Object.entries(STATUS_TEXT) as [code, name]}<option value={code}>{name}</option>{/each}
     </select>
-    <button class="q-submit" on:click={loadRuns} disabled={loading}>{loading ? "조회 중..." : "조회"}</button>
+    <button class="q-submit" on:click={loadRuns} disabled={loading}>조회</button>
   </div>
 
   {#if errorMessage}<p class="ex-alert is-error" role="alert">{errorMessage}</p>{/if}

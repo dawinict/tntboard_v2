@@ -337,7 +337,7 @@
         {/each}
       </select>
     </label>
-    <button class="q-submit" on:click={search} disabled={loading}>{loading ? "조회 중..." : "조회"}</button>
+    <button class="q-submit" on:click={search} disabled={loading}>조회</button>
     <div class="q-actions">
       <button
         class="q-btn is-danger"
