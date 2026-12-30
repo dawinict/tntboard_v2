@@ -28,6 +28,8 @@ import envCode from './cntr/envCode.js';
 import execScript from './cntr/execScript.js';
 import serviceLog from './cntr/serviceLog.js';
 import { requestLog, watchServerDown } from './middle/requestLog.js';
+import { adminOnly } from './middle/adminOnly.js';
+import tlogon from './model/tlogon.js';
 import { sqlRequestContext } from './db/sqlLogging.js';
 import { prepareSourceSummary } from './model/tsourceSummary.js';
 
@@ -55,6 +57,9 @@ app.use((req, res, next) => {
    // SQL 로그에 요청 경로를 연결하되 쿼리 문자열의 값은 기록하지 않습니다.
    sqlRequestContext.run({ method: req.method, path: req.path }, () => next());
 });
+
+// 등록·수정·삭제·업로드·실행은 관리자만. 아래의 모든 주소에 적용되도록 주소들보다 먼저 둡니다.
+app.use(adminOnly(tlogon.isAdmin));
 
 app.get('/', (req, res) => {
    res.sendFile(path.resolve(__dirname, '../dist', 'index.html'));

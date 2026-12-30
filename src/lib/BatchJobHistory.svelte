@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createEventDispatcher, onMount } from "svelte";
-  import { rooturl } from "../aqtstore";
+  import { isLogged, rooturl } from "../aqtstore"; // $isLogged === 1: 관리자
   import { CommonCodeCascade, DateTimeRange } from "./components/common";
 
   export let initialJobId = "";
@@ -224,26 +224,30 @@
     </button>
   </div>
 
-  <div class="grid gap-4 rounded-lg border border-gray-600 bg-gray-800 p-4 md:grid-cols-[1fr_1fr_auto_auto] md:items-end">
-    <label class="block text-sm">파일 등록 대상 작업ID
-      <input class={inputClassName + " mt-1.5"} bind:value={importJobId} placeholder="예: B-TAA-001" />
-    </label>
-    <label class="block text-sm">CSV 형식 .dat 파일
-      <input
-        id="batch-history-file"
-        class="mt-1.5 block min-h-10 w-full rounded-md border border-gray-500 bg-gray-700 px-3 py-2 text-sm"
-        type="file"
-        accept=".dat,.csv,text/csv"
-        on:change={(event) => (importFile = event.currentTarget.files?.[0] ?? null)}
-      />
-    </label>
-    <button class={buttonClassName} on:click={downloadTemplate}>양식 다운로드</button>
-    <button class={buttonClassName} on:click={importCsv} disabled={importing}>{importing ? "등록 중..." : ".dat 등록"}</button>
-  </div>
+  {#if $isLogged === 1}
+    <div class="grid gap-4 rounded-lg border border-gray-600 bg-gray-800 p-4 md:grid-cols-[1fr_1fr_auto_auto] md:items-end">
+      <label class="block text-sm">파일 등록 대상 작업ID
+        <input class={inputClassName + " mt-1.5"} bind:value={importJobId} placeholder="예: B-TAA-001" />
+      </label>
+      <label class="block text-sm">CSV 형식 .dat 파일
+        <input
+          id="batch-history-file"
+          class="mt-1.5 block min-h-10 w-full rounded-md border border-gray-500 bg-gray-700 px-3 py-2 text-sm"
+          type="file"
+          accept=".dat,.csv,text/csv"
+          on:change={(event) => (importFile = event.currentTarget.files?.[0] ?? null)}
+        />
+      </label>
+      <button class={buttonClassName} on:click={downloadTemplate}>양식 다운로드</button>
+      <button class={buttonClassName} on:click={importCsv} disabled={importing}>{importing ? "등록 중..." : ".dat 등록"}</button>
+    </div>
+  {/if}
 
-  <div class="flex justify-end">
-    <button class={buttonClassName} on:click={() => openForm()}>회차 등록</button>
-  </div>
+  {#if $isLogged === 1}
+    <div class="flex justify-end">
+      <button class={buttonClassName} on:click={() => openForm()}>회차 등록</button>
+    </div>
+  {/if}
 
   {#if errorMessage}<p class="rounded border border-red-500 bg-red-950/40 p-3 text-red-200" role="alert">{errorMessage}</p>{/if}
   {#if notice}<p class="rounded border border-emerald-600 bg-emerald-950/30 p-3 text-emerald-200" role="status">{notice}</p>{/if}
@@ -255,7 +259,7 @@
           <th class="p-3">작업ID</th><th class="p-3">작업명</th><th class="p-3">회차</th>
           <th class="p-3">배치 시작</th><th class="p-3">배치 종료</th>
           <th class="p-3">IN 파일</th><th class="p-3">OUT 파일</th>
-          <th class="p-3">검증결과</th><th class="p-3">관리</th>
+          <th class="p-3">검증결과</th>{#if $isLogged === 1}<th class="p-3">관리</th>{/if}
         </tr>
       </thead>
       <tbody>
@@ -280,7 +284,9 @@
             <td class="max-w-48 break-all p-3">{row.inDataFile || "-"}</td>
             <td class="max-w-48 break-all p-3">{row.outDataFile || "-"}</td>
             <td class="max-w-64 whitespace-pre-wrap p-3">{row.verificationResult ? "Y" : "N"}</td>
-            <td class="p-3"><button class="underline" on:click={() => openForm(row)}>수정</button></td>
+            {#if $isLogged === 1}
+              <td class="p-3"><button class="underline" on:click={() => openForm(row)}>수정</button></td>
+            {/if}
           </tr>
         {:else}
           <tr><td class="p-8 text-center text-gray-300" colspan="9">{loading ? "조회 중입니다." : "조회된 이력이 없습니다."}</td></tr>

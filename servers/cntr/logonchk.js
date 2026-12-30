@@ -1,6 +1,7 @@
 import {Router} from 'express';
 const router = Router() ;
 import tlogon from '../model/tlogon.js';
+import { issueToken } from '../middle/adminOnly.js';
 
 
 // router.get('/', async function (req, res, next) {
@@ -10,7 +11,10 @@ import tlogon from '../model/tlogon.js';
 router.post('/', async function (req, res, next) {
     const rdata = await tlogon.getUser(req) ;
     if(rdata.length !== 0){
-        res.status(200).json(rdata[0]) ;
+        const { pkey, ...user } = rdata[0] ;
+        const isLogin = Number(user.chk) === 1 && Number(user.hg) === 1 ;
+        // 출입증(token): 이후 저장 요청이 누구 것인지 서버가 확인하는 데 씀
+        res.status(200).json(isLogin ? { ...user, token: issueToken(pkey) } : user) ;
     }else{
         res.status(404).json({ message: '사용자를 찾을수 없습니다.\n아이디, 비밀번호를 확인하세요.'}) ;
     }

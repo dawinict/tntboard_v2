@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createEventDispatcher } from "svelte";
-  import { rooturl } from "../aqtstore";
+  import { isLogged, rooturl } from "../aqtstore"; // $isLogged === 1: 관리자
   import { CommonCodeCascade, DateTimeInput } from "./components/common";
   import SourceTransferStatusModal from "./components/SourceTransferStatusModal.svelte";
 
@@ -220,7 +220,9 @@
       <h1 class="text-2xl font-semibold">배치작업목록</h1>
       <p class="mt-1 text-sm text-gray-300">수행 대상 배치 작업의 기본 정보를 관리합니다.</p>
     </div>
-    <button class={buttonClassName} on:click={() => resetForm()}>작업 등록</button>
+    {#if $isLogged === 1}
+      <button class={buttonClassName} on:click={() => resetForm()}>작업 등록</button>
+    {/if}
   </header>
 
   <div class="q-bar">
@@ -243,22 +245,24 @@
     </button>
   </div>
 
-  <div class="grid gap-3 rounded-lg border border-gray-600 bg-gray-800 p-4 md:grid-cols-[1fr_auto_auto] md:items-end">
-    <label class="block text-sm">CSV 형식 .dat 파일 (작업 등록 항목)
-      <input
-        id="batch-job-import-file"
-        class="mt-1.5 block min-h-10 w-full rounded-md border border-gray-500 bg-gray-700 px-3 py-2 text-sm"
-        type="file"
-        accept=".dat,.csv,text/csv"
-        on:change={(event) => (importFile = event.currentTarget.files?.[0] ?? null)}
-      />
-    </label>
-    <button class={buttonClassName} on:click={downloadImportTemplate}>양식 다운로드</button>
-    <button class={buttonClassName} on:click={importMasters} disabled={importing}>
-      {importing ? "등록 중..." : ".dat 등록"}
-    </button>
-    <p class="text-xs text-gray-300 md:col-span-3">필수 컬럼: JOB_ID, JOB_NAME, DIV_CD, BIZ_SE_CD. 파일 내 모든 행이 정상일 때 함께 등록됩니다.</p>
-  </div>
+  {#if $isLogged === 1}
+    <div class="grid gap-3 rounded-lg border border-gray-600 bg-gray-800 p-4 md:grid-cols-[1fr_auto_auto] md:items-end">
+      <label class="block text-sm">CSV 형식 .dat 파일 (작업 등록 항목)
+        <input
+          id="batch-job-import-file"
+          class="mt-1.5 block min-h-10 w-full rounded-md border border-gray-500 bg-gray-700 px-3 py-2 text-sm"
+          type="file"
+          accept=".dat,.csv,text/csv"
+          on:change={(event) => (importFile = event.currentTarget.files?.[0] ?? null)}
+        />
+      </label>
+      <button class={buttonClassName} on:click={downloadImportTemplate}>양식 다운로드</button>
+      <button class={buttonClassName} on:click={importMasters} disabled={importing}>
+        {importing ? "등록 중..." : ".dat 등록"}
+      </button>
+      <p class="text-xs text-gray-300 md:col-span-3">필수 컬럼: JOB_ID, JOB_NAME, DIV_CD, BIZ_SE_CD. 파일 내 모든 행이 정상일 때 함께 등록됩니다.</p>
+    </div>
+  {/if}
 
   {#if errorMessage}<p class="rounded border border-red-500 bg-red-950/40 p-3 text-red-200" role="alert">{errorMessage}</p>{/if}
   {#if notice}<p class="rounded border border-emerald-600 bg-emerald-950/30 p-3 text-emerald-200" role="status">{notice}</p>{/if}
@@ -269,7 +273,7 @@
         <tr>
           <th class="p-3">작업ID</th><th class="p-3">작업명</th><th class="p-3">부서 / 업무</th>
           <th class="p-3">IN 파일 정보</th><th class="p-3">OUT 파일 정보</th>
-          <th class="p-3">중요검증</th><th class="p-3">관리</th>
+          <th class="p-3">중요검증</th>{#if $isLogged === 1}<th class="p-3">관리</th>{/if}
         </tr>
       </thead>
       <tbody>
@@ -285,10 +289,12 @@
             <td class="max-w-56 break-all p-3">{row.inDataFileInfo || "-"}</td>
             <td class="max-w-56 break-all p-3">{row.outDataFileInfo || "-"}</td>
             <td class="p-3">{row.importantYn === "Y" ? "Y" : "N"}</td>
-            <td class="whitespace-nowrap p-3">
-              <button class="mr-2 underline" on:click={() => resetForm(row)}>수정</button>
-              <button class="text-red-300 underline" on:click={() => deleteMaster(row)}>삭제</button>
-            </td>
+            {#if $isLogged === 1}
+              <td class="whitespace-nowrap p-3">
+                <button class="mr-2 underline" on:click={() => resetForm(row)}>수정</button>
+                <button class="text-red-300 underline" on:click={() => deleteMaster(row)}>삭제</button>
+              </td>
+            {/if}
           </tr>
         {:else}
           <tr><td class="p-8 text-center text-gray-300" colspan="8">{loading ? "조회 중입니다." : "조회된 작업이 없습니다."}</td></tr>

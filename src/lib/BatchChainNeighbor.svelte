@@ -12,7 +12,7 @@
   //   테이블: batch_job_flow (배치분석 엑셀) / 서버: servers/model/tbatchChainNeighbor.js
   // =============================================================
   import { onMount } from "svelte";
-  import { rooturl } from "../aqtstore";
+  import { isLogged, rooturl } from "../aqtstore"; // $isLogged === 1: 관리자
   import { CommonCodeSelect } from "./components/common";
   import BatchJobFlowUpload from "./components/BatchJobFlowUpload.svelte";
   import ScriptDetailTable from "./components/ScriptDetailTable.svelte";
@@ -144,7 +144,7 @@
       <input class="q-search" type="search" placeholder="작업명 검색" aria-label="작업명 검색" maxlength="50" bind:value={conditions.keyword} />
       <input class="q-search" type="search" placeholder="작업내용 검색" aria-label="작업내용 검색" maxlength="50" bind:value={conditions.jobDesc} />
       <button type="submit" class="q-submit" disabled={loading}>{loading ? "조회 중..." : "조회"}</button>
-      <div class="q-actions"><BatchJobFlowUpload disabled={loading} onUpload={(upload) => run(() => uploadAndSearch(upload))} /></div>
+      {#if $isLogged === 1}<div class="q-actions"><BatchJobFlowUpload disabled={loading} onUpload={(upload) => run(() => uploadAndSearch(upload))} /></div>{/if}
     </form>
 
     {#if errorMessage}

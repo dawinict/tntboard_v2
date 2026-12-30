@@ -1,5 +1,5 @@
 <script>
-  import { authApps, isLogged, userid, intlMs } from "../aqtstore";
+  import { authApps, isLogged, userid, intlMs, loginToken } from "../aqtstore";
   const imgUrl = new URL("/images/Logo.png", import.meta.url).href;
   import { Buffer } from 'buffer';
   import {rooturl} from "../aqtstore";
@@ -62,6 +62,7 @@
         }
 				if (data.hg == 0) error = "허가되지않은 IP.";
 				else if (data.chk) {
+					$loginToken = data.token ?? "";
 					$isLogged = Number(data.admin) === 1 ? 1 : 0;
 					$authApps = data.apps;
 					$userid = usrid;

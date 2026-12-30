@@ -8,8 +8,14 @@ const tlogon = {
       const ip = args.ip;
       const usrid = Buffer.from(args.body.usrid.substring(1), 'base64').toString('utf8');
       const pass = Buffer.from(args.body.pass.substring(2), 'base64').toString('utf8');
-      let rows = await mondb.query("select if( PASSWORD(?) = pass1, 1,0) chk, admin, if(? like host,1,0) hg, apps FROM tuser where usrid = ? " ,[pass, ip, usrid]);
+      let rows = await mondb.query("select if( PASSWORD(?) = pass1, 1,0) chk, admin, if(? like host,1,0) hg, apps, pkey FROM tuser where usrid = ? " ,[pass, ip, usrid]);
       return rows;
+    },
+
+    /** 지금 관리자인지 (tuser.admin = 1). 저장 요청마다 ../middle/adminOnly.js 가 확인 */
+    isAdmin : async (pkey) => {
+      const rows = await mondb.query("select admin from tuser where pkey = ?", [pkey]);
+      return Number(rows[0]?.admin) === 1;
     },
 
     setPass : async (args) => {

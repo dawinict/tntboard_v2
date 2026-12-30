@@ -11,7 +11,6 @@ const tuser = {
                                               , Host		as host		-- 접속가능 IP or Host (%:all)
                                               , usrid		as usrid	-- 사용자ID
                                               , usrdesc		as usrdesc	-- 사용자설명
-                                              , pass1		as pass1	-- 비밀번호 (select password('monadmin1!'))
                                               , admin		as admin	-- 관리자여부 (0:사용자, 1:관리자)
                                               , apps		as apps		-- 접근가능 페이지
                                               , lastin		as lastin	-- 최종로그인 일시
@@ -45,7 +44,6 @@ const tuser = {
                                             , Host			as host		-- 접속가능 IP or Host (%:all)
                                             , usrid		    as usrid	-- 사용자ID
                                             , usrdesc		as usrdesc	-- 사용자설명
-                                            , pass1		    as pass1	-- 비밀번호 (select password('monadmin1!'))
                                             , admin		    as admin	-- 관리자여부 (0:사용자, 1:관리자)
                                             , apps			as apps		-- 접근가능 페이지
                                             , lastin		as lastin	-- 최종로그인 일시
@@ -61,7 +59,6 @@ const tuser = {
                                             , Host			as host		-- 접속가능 IP or Host (%:all)
                                             , usrid		    as usrid	-- 사용자ID
                                             , usrdesc		as usrdesc	-- 사용자설명
-                                            , pass1		    as pass1	-- 비밀번호 (select password('monadmin1!'))
                                             , admin		    as admin	-- 관리자여부 (0:사용자, 1:관리자)
                                             , apps			as apps		-- 접근가능 페이지
                                             , lastin		as lastin	-- 최종로그인 일시
@@ -77,7 +74,6 @@ const tuser = {
                                             , Host			as host		-- 접속가능 IP or Host (%:all)
                                             , usrid		    as usrid	-- 사용자ID
                                             , usrdesc		as usrdesc	-- 사용자설명
-                                            , pass1		    as pass1	-- 비밀번호 (select password('monadmin1!'))
                                             , admin		    as admin	-- 관리자여부 (0:사용자, 1:관리자)
                                             , apps			as apps		-- 접근가능 페이지
                                             , lastin		as lastin	-- 최종로그인 일시
@@ -93,7 +89,6 @@ const tuser = {
                                             , Host			as host		-- 접속가능 IP or Host (%:all)
                                             , usrid		    as usrid	-- 사용자ID
                                             , usrdesc		as usrdesc	-- 사용자설명
-                                            , pass1		    as pass1	-- 비밀번호 (select password('monadmin1!'))
                                             , admin		    as admin	-- 관리자여부 (0:사용자, 1:관리자)
                                             , apps			as apps		-- 접근가능 페이지
                                             , lastin		as lastin	-- 최종로그인 일시
@@ -109,7 +104,6 @@ const tuser = {
                                             , Host			as host		-- 접속가능 IP or Host (%:all)
                                             , usrid		    as usrid	-- 사용자ID
                                             , usrdesc		as usrdesc	-- 사용자설명
-                                            , pass1		    as pass1	-- 비밀번호 (select password('monadmin1!'))
                                             , admin		    as admin	-- 관리자여부 (0:사용자, 1:관리자)
                                             , apps			as apps		-- 접근가능 페이지
                                             , lastin		as lastin	-- 최종로그인 일시
@@ -125,7 +119,6 @@ const tuser = {
                                             , Host			as host		-- 접속가능 IP or Host (%:all)
                                             , usrid		    as usrid	-- 사용자ID
                                             , usrdesc		as usrdesc	-- 사용자설명
-                                            , pass1		    as pass1	-- 비밀번호 (select password('monadmin1!'))
                                             , admin		    as admin	-- 관리자여부 (0:사용자, 1:관리자)
                                             , apps			as apps		-- 접근가능 페이지
                                             , lastin		as lastin	-- 최종로그인 일시
@@ -227,11 +220,11 @@ const tuser = {
 
                     r = mondb.query(qstr, [host, usrid, usrdesc, pass1, usrid, admin, apps, lcnt]);
                 } else {
+                    // 비밀번호는 건드리지 않음 (본인이 로그인 화면에서 바꿈: tlogon.js)
                     qstr = ` update tuser
                     set   host = nvl(?,'%')
                         , usrid = nvl(?,'default')
                         , usrdesc = nvl(?,'default')
-                        , pass1 = password(nvl(?,?))
                         , admin = nvl(?,0)
                         , apps = nvl(?,'default')
                         , lcnt = nvl(?,0)
@@ -239,7 +232,7 @@ const tuser = {
                     where pkey = ?
                 ` ;
 
-                    r = mondb.query(qstr, [host, usrid, usrdesc, pass1, usrid, admin, apps, lcnt, pkey]);
+                    r = mondb.query(qstr, [host, usrid, usrdesc, admin, apps, lcnt, pkey]);
                 }
 
             }
